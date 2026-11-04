@@ -1,8 +1,17 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { getEmployeeAiSignalsCacheTag } from "@/lib/ai/employee-recognition-signals";
-import { getCardBySlug, resolveCardSlug } from "@/lib/cards";
+import { getCardBySlug, normalizeCategoryKey, resolveCardSlug } from "@/lib/cards";
 import { createNotification } from "@/lib/notifications";
+import {
+  approvalRequestedCopy,
+  claimSentCopy,
+  localizedCardTitle,
+  receivedCopy,
+  sentCopy,
+  toNotificationLocale,
+  type NotificationLocale
+} from "@/lib/notifications-i18n";
 import { hasSmtpConfig, sendRecognitionReceivedEmail } from "@/lib/mail/nodemailer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getAppUrl } from "@/lib/stripe/server";
@@ -42,6 +51,12 @@ export type GiveRecognitionInput = {
   receiverUserId: string;
   personalNote?: string;
   claimOrigin?: "card_library" | "direct_link" | "manual_entry";
+  /** Created once per "send" tap in the app. A repeat with the same key returns the first result. */
+  idempotencyKey?: string;
+  /** Open card only: the quality the giver writes instead of a fixed card title. */
+  customTitle?: string;
+  /** Open card only: the sentence the giver writes instead of the card's sentence. */
+  customSentence?: string;
 };
 
 export type GiveRecognitionSuccess = {
@@ -62,9 +77,18 @@ export async function claimRecognitionCore(
   try {
     const { data: receiverProfile, error: receiverProfileError } = await supabase
       .from("profiles")
-      .select("id, company_id, team_id, role")
+      .select("id, company_id, team_id, role, first_name, last_name, email, locale")
       .eq("id", user.id)
-      .maybeSingle<{ id: string; company_id: string | null; team_id: string | null; role: string }>();
+      .maybeSingle<{
+        id: string;
+        company_id: string | null;
+        team_id: string | null;
+        role: string;
+        first_name: string | null;
+        last_name: string | null;
+        email: string | null;
+        locale: string | null;
+      }>();
 
     if (receiverProfileError || !receiverProfile?.company_id) {
       return { ok: false as const, error: "Your profile is missing company information.", code: "PROFILE_MISSING" as const };
@@ -93,7 +117,7 @@ export async function claimRecognitionCore(
 
     const { data: giverProfile, error: giverError } = await supabase
       .from("profiles")
-      .select("id, role, company_id, status, first_name, last_name, email")
+      .select("id, role, company_id, status, first_name, last_name, email, locale")
       .eq("id", giverUserId)
       .maybeSingle<{
         id: string;
@@ -103,6 +127,7 @@ export async function claimRecognitionCore(
         first_name: string | null;
         last_name: string | null;
         email: string | null;
+        locale: string | null;
       }>();
 
     if (
@@ -120,13 +145,16 @@ export async function claimRecognitionCore(
     }
 
     const giverName = `${giverProfile.first_name ?? ""} ${giverProfile.last_name ?? ""}`.trim() || giverProfile.email || "the giver";
+    const claimerName = `${receiverProfile.first_name ?? ""} ${receiverProfile.last_name ?? ""}`.trim() || receiverProfile.email || "A teammate";
+    // A manager is named with their role ("Manager Rob"), so the giver can tell who is asking for approval.
+    const claimerLabel = receiverProfile.role === "manager" ? `Manager ${claimerName}` : claimerName;
 
     const { data: cardRecord, error: cardError } = await supabase
       .from("card_library")
-      .select("id, title")
+      .select("id, title, title_nl")
       .eq("qr_slug", resolvedCardSlug)
       .eq("active", true)
-      .maybeSingle<{ id: string; title: string }>();
+      .maybeSingle<{ id: string; title: string; title_nl: string | null }>();
 
     if (cardError || !cardRecord) {
       return { ok: false as const, error: "Card not found.", code: "CARD_NOT_FOUND" as const };
@@ -159,21 +187,28 @@ export async function claimRecognitionCore(
 
     if (insertedRecognition) {
       const admin = createSupabaseAdminClient();
+      const claimerLocale = toNotificationLocale(receiverProfile.locale);
+      const giverLocale = toNotificationLocale(giverProfile.locale);
+      const claimCard = localizedCardTitle(cardRecord, claimerLocale);
+      const giverCard = localizedCardTitle(cardRecord, giverLocale);
+
+      const claimed = claimSentCopy(claimerLocale, claimCard, giverName);
       await createNotification(admin, {
         userId: user.id,
         companyId: receiverProfile.company_id,
         type: "recognition_received",
-        title: "Recognition claimed",
-        body: `Your ${cardRecord.title} recognition was sent to ${giverName} for verification.`,
+        title: claimed.title,
+        body: claimed.body,
         href: recognitionHome(receiverProfile.role)
       });
 
+      const approval = approvalRequestedCopy(giverLocale, giverCard, claimerLabel);
       await createNotification(admin, {
         userId: giverUserId,
         companyId: receiverProfile.company_id,
         type: "recognition_verification_requested",
-        title: "Approve a recognition",
-        body: `A teammate selected you as the giver for a ${cardRecord.title} card. Please approve or reject it.`,
+        title: approval.title,
+        body: approval.body,
         href: `/recognitions/${insertedRecognition.id}/verify`
       });
     }
@@ -187,6 +222,47 @@ export async function claimRecognitionCore(
 }
 
 /** Employee sends a card digitally to a named colleague in the same company. See `giveRecognition` for the full contract. */
+/** The result of an earlier give with the same idempotency key, if this sender already sent it. */
+async function findPreviousGive(
+  supabase: SupabaseClient,
+  giverUserId: string,
+  idempotencyKey: string
+): Promise<GiveRecognitionSuccess | null> {
+  const { data: row } = await supabase
+    .from("recognition_events")
+    .select("status, receiver_user_id, custom_title, card:card_library(title)")
+    .eq("giver_user_id", giverUserId)
+    .eq("idempotency_key", idempotencyKey)
+    .maybeSingle<{
+      status: string;
+      receiver_user_id: string | null;
+      custom_title: string | null;
+      card: { title: string } | { title: string }[] | null;
+    }>();
+
+  if (!row) return null;
+
+  const card = Array.isArray(row.card) ? row.card[0] : row.card;
+  const { data: receiver } = row.receiver_user_id
+    ? await supabase
+        .from("profiles")
+        .select("first_name, last_name, email")
+        .eq("id", row.receiver_user_id)
+        .maybeSingle<{ first_name: string | null; last_name: string | null; email: string | null }>()
+    : { data: null };
+
+  const receiverName = receiver
+    ? `${receiver.first_name ?? ""} ${receiver.last_name ?? ""}`.trim() || receiver.email || "your teammate"
+    : "a former teammate";
+
+  return {
+    cardTitle: row.custom_title ?? card?.title ?? "",
+    receiverName,
+    mode: "supabase",
+    acknowledgementPending: row.status === "pending_acknowledgement"
+  };
+}
+
 export async function giveRecognitionCore(
   supabase: SupabaseClient,
   user: User,
@@ -202,7 +278,7 @@ export async function giveRecognitionCore(
   try {
     const { data: giverProfile, error: giverProfileError } = await supabase
       .from("profiles")
-      .select("id, company_id, first_name, last_name, email, role")
+      .select("id, company_id, first_name, last_name, email, role, locale")
       .eq("id", user.id)
       .maybeSingle<{
         id: string;
@@ -211,6 +287,7 @@ export async function giveRecognitionCore(
         last_name: string | null;
         email: string | null;
         role: string;
+        locale: string | null;
       }>();
 
     if (giverProfileError || !giverProfile?.company_id) {
@@ -225,13 +302,20 @@ export async function giveRecognitionCore(
       };
     }
 
+    // A retry of a send that already went through (timeout, double tap) returns that result instead of a second card.
+    const idempotencyKey = input.idempotencyKey?.trim() || null;
+    if (idempotencyKey) {
+      const previous = await findPreviousGive(supabase, user.id, idempotencyKey);
+      if (previous) return { ok: true as const, ...previous };
+    }
+
     if (receiverUserId === user.id) {
       return { ok: false as const, error: "Choose a teammate, not yourself.", code: "SELF_RECEIVER" as const };
     }
 
     const { data: receiverProfile, error: receiverProfileError } = await supabase
       .from("profiles")
-      .select("id, company_id, team_id, first_name, last_name, email, role")
+      .select("id, company_id, team_id, first_name, last_name, email, role, locale")
       .eq("id", receiverUserId)
       .eq("company_id", giverProfile.company_id)
       .eq("status", "active")
@@ -244,6 +328,7 @@ export async function giveRecognitionCore(
         last_name: string | null;
         email: string | null;
         role: string;
+        locale: string | null;
       }>();
 
     if (receiverProfileError || !receiverProfile) {
@@ -252,13 +337,25 @@ export async function giveRecognitionCore(
 
     const { data: cardRecord, error: cardError } = await supabase
       .from("card_library")
-      .select("id, title")
+      .select("id, title, title_nl, category")
       .eq("qr_slug", resolvedCardSlug)
       .eq("active", true)
-      .maybeSingle<{ id: string; title: string }>();
+      .maybeSingle<{ id: string; title: string; title_nl: string | null; category: string }>();
 
     if (cardError || !cardRecord) {
       return { ok: false as const, error: "Card not found.", code: "CARD_NOT_FOUND" as const };
+    }
+
+    // The Open card has no fixed quality: the giver writes the quality and the sentence.
+    const isOpenCard = normalizeCategoryKey(cardRecord.category) === "Open Category";
+    const customTitle = isOpenCard ? input.customTitle?.trim() || null : null;
+    const customSentence = isOpenCard ? input.customSentence?.trim() || null : null;
+    if (isOpenCard && (!customTitle || !customSentence)) {
+      return {
+        ok: false as const,
+        error: "Write the quality and the sentence for this Open card.",
+        code: "OPEN_CARD_FIELDS_REQUIRED" as const
+      };
     }
 
     const giverName = `${giverProfile.first_name ?? ""} ${giverProfile.last_name ?? ""}`.trim() || giverProfile.email || "A teammate";
@@ -281,6 +378,9 @@ export async function giveRecognitionCore(
         claim_origin: claimOrigin,
         originated_digitally: true,
         claimed_at: new Date().toISOString(),
+        idempotency_key: idempotencyKey,
+        custom_title: customTitle,
+        custom_sentence: customSentence,
         ...(acknowledgementPending ? { status: "pending_acknowledgement" } : {})
       })
       .select("id")
@@ -302,6 +402,9 @@ export async function giveRecognitionCore(
           claim_origin: claimOrigin,
           originated_digitally: true,
           claimed_at: new Date().toISOString(),
+          idempotency_key: idempotencyKey,
+          custom_title: customTitle,
+          custom_sentence: customSentence,
           status: "claimed"
         })
         .select("id")
@@ -317,25 +420,28 @@ export async function giveRecognitionCore(
 
     if (insertedRecognition) {
       const admin = createSupabaseAdminClient();
+      const receiverLocale = toNotificationLocale(receiverProfile.locale);
+      const giverLocale = toNotificationLocale(giverProfile.locale);
+      // The Open card is named by the giver's own words; every other card uses its library title.
+      const cardLabel = (locale: NotificationLocale) => customTitle ?? localizedCardTitle(cardRecord, locale);
+
+      const received = receivedCopy(receiverLocale, cardLabel(receiverLocale), giverName, acknowledgementPending);
       await createNotification(admin, {
         userId: receiverProfile.id,
         companyId: giverProfile.company_id,
         type: "recognition_received",
-        title: "Recognition received",
-        body: acknowledgementPending
-          ? `${giverName} gave you a ${cardRecord.title} card. Please acknowledge that you received it.`
-          : `${giverName} gave you a ${cardRecord.title} card.`,
+        title: received.title,
+        body: received.body,
         href: recognitionHome(receiverProfile.role)
       });
 
+      const sent = sentCopy(giverLocale, cardLabel(giverLocale), receiverName, acknowledgementPending);
       await createNotification(admin, {
         userId: user.id,
         companyId: giverProfile.company_id,
         type: "recognition_sent",
-        title: "Recognition sent",
-        body: acknowledgementPending
-          ? `Your ${cardRecord.title} card was sent to ${receiverName} for acknowledgement.`
-          : `Your ${cardRecord.title} card was sent to ${receiverName}.`,
+        title: sent.title,
+        body: sent.body,
         href: recognitionCards(giverProfile.role)
       });
 
@@ -344,10 +450,12 @@ export async function giveRecognitionCore(
           await sendRecognitionReceivedEmail({
             to: receiverProfile.email,
             giverName,
-            cardTitle: cardRecord.title,
+            cardTitle: cardLabel(receiverLocale),
             personalNote: input.personalNote,
-            dashboardUrl: `${getAppUrl()}/en${recognitionHome(receiverProfile.role)}`,
-            acknowledgementPending
+            // Goes through /open-app so the button opens the mobile app when it is installed.
+            dashboardUrl: `${getAppUrl()}/${receiverLocale}/open-app?to=${encodeURIComponent(recognitionHome(receiverProfile.role))}`,
+            acknowledgementPending,
+            locale: receiverLocale
           });
         } catch (error) {
           console.warn("Recognition received email failed:", error instanceof Error ? error.message : error);
@@ -357,7 +465,7 @@ export async function giveRecognitionCore(
 
     revalidateTag(getEmployeeAiSignalsCacheTag(receiverProfile.id), "max");
 
-    return { ok: true as const, cardTitle: cardRecord.title, receiverName, mode: "supabase" as const, acknowledgementPending };
+    return { ok: true as const, cardTitle: customTitle ?? cardRecord.title, receiverName, mode: "supabase" as const, acknowledgementPending };
   } catch {
     return { ok: false as const, error: "Something went wrong while giving this recognition.", code: "UNKNOWN" as const };
   }

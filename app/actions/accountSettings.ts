@@ -206,9 +206,16 @@ export async function updateOwnPersonalDetailsAction(formData: FormData) {
   const gender = String(formData.get("gender") ?? "").trim();
   const birthdate = String(formData.get("birthdate") ?? "").trim();
   const mobileNumber = String(formData.get("mobileNumber") ?? "").trim();
+  const nationality = String(formData.get("nationality") ?? "").trim();
+  const street = String(formData.get("street") ?? "").trim();
+  const postalCode = String(formData.get("postalCode") ?? "").trim();
   const city = String(formData.get("city") ?? "").trim();
+  const country = String(formData.get("country") ?? "").trim();
 
   if (gender && !GENDER_VALUES.includes(gender)) {
+    redirect(`${returnTo}?settings=personal-details-invalid`);
+  }
+  if (nationality.length > 80 || street.length > 120 || postalCode.length > 16 || country.length > 80) {
     redirect(`${returnTo}?settings=personal-details-invalid`);
   }
   if (birthdate && (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate) || new Date(birthdate) > new Date())) {
@@ -237,7 +244,11 @@ export async function updateOwnPersonalDetailsAction(formData: FormData) {
       gender: gender || null,
       birthdate: birthdate || null,
       mobile_number: mobileNumber || null,
+      nationality: nationality || null,
+      street: street || null,
+      postal_code: postalCode || null,
       city: city || null,
+      country: country || null,
       updated_at: new Date().toISOString()
     },
     { onConflict: "user_id" }

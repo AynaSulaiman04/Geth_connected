@@ -41,5 +41,16 @@ export async function authenticateMobileRequest(request: Request): Promise<Mobil
     return { ok: false, status: 401, error: "Invalid or expired session." };
   }
 
+  // A removed person keeps a valid token until it expires, so the profile status is checked on every call.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("status")
+    .eq("id", data.user.id)
+    .maybeSingle<{ status: string | null }>();
+
+  if (profile?.status === "disabled") {
+    return { ok: false, status: 403, error: "This account has been disabled. Contact your company admin." };
+  }
+
   return { ok: true, supabase, user: data.user };
 }

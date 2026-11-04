@@ -1,6 +1,7 @@
 "use server";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getLocaleForEmail } from "@/lib/notifications";
 import { buildAuthCallbackEmailLink } from "@/lib/auth/build-auth-callback-link";
 import { getAuthCallbackUrl } from "@/lib/app-url";
 import { InviteEmailError, getSmtpUserMessage, sendPasswordResetEmail } from "@/lib/mail/nodemailer";
@@ -44,7 +45,8 @@ export async function requestPasswordResetEmail(email: string): Promise<ActionRe
 
     await sendPasswordResetEmail({
       to: normalized,
-      resetLink
+      resetLink,
+      locale: await getLocaleForEmail(normalized)
     });
 
     return { ok: true as const };

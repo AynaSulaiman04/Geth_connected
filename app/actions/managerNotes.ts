@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createNotification } from "@/lib/notifications";
+import { createNotification, getProfileLocale } from "@/lib/notifications";
+import { managerNoteTitle } from "@/lib/notifications-i18n";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function safeReturnTo(value: FormDataEntryValue | null) {
@@ -75,7 +76,9 @@ export async function sendManagerNoteAction(formData: FormData) {
     redirect(withStatus(returnTo, "not_allowed"));
   }
 
-  const managerName = `${managerProfile.first_name ?? ""} ${managerProfile.last_name ?? ""}`.trim() || "Your manager";
+  // The note's title is written in the language the employee chose (the note itself is the manager's own words).
+  const managerNameOrNull = `${managerProfile.first_name ?? ""} ${managerProfile.last_name ?? ""}`.trim() || null;
+  const recipientLocale = await getProfileLocale(supabase, recipient.id);
 
   const { error: noteError } = await supabase.from("manager_notes").insert({
     company_id: managerProfile.company_id,
@@ -93,7 +96,7 @@ export async function sendManagerNoteAction(formData: FormData) {
     userId: recipient.id,
     companyId: recipient.company_id,
     type: "manager_note",
-    title: `Note from ${managerName}`,
+    title: managerNoteTitle(recipientLocale, managerNameOrNull),
     body: body.slice(0, 500),
     href: "/employee/messages"
   });

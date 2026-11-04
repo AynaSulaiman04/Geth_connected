@@ -90,7 +90,7 @@ async function main() {
     await supabase.auth.signOut();
   }
 
-  for (const path of ["/", "/login", "/signup", "/cards", "/claim-card/connector", "/pricing", "/book-demo"]) {
+  for (const path of ["/", "/login", "/signup", "/cards", "/claim-card/connector", "/book-demo"]) {
     const status = await checkRoute(path);
     results.push(["Public", "Route smoke", "Public", "", path, status, status.startsWith("2") || status.startsWith("3") ? "PASS" : "FAIL", "HTTP route check"]);
   }

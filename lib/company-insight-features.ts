@@ -5,13 +5,16 @@ export type CompanyInsightFeatures = {
   hiddenPatterns: boolean;
   milestones: boolean;
   masterInsight: boolean;
+  /** Premium: the downloadable GETH certificate. Off until Superadmin switches it on. */
+  certificate: boolean;
 };
 
 const DEFAULT_FEATURES: CompanyInsightFeatures = {
   growthTimeline: true,
   hiddenPatterns: true,
   milestones: true,
-  masterInsight: true
+  masterInsight: true,
+  certificate: false
 };
 
 /**
@@ -36,6 +39,7 @@ export async function getCompanyInsightFeatures(supabase: SupabaseClient, compan
     growthTimeline: flags.growthTimeline ?? DEFAULT_FEATURES.growthTimeline,
     hiddenPatterns: flags.hiddenPatterns ?? DEFAULT_FEATURES.hiddenPatterns,
     milestones: flags.milestones ?? DEFAULT_FEATURES.milestones,
-    masterInsight: flags.masterInsight ?? DEFAULT_FEATURES.masterInsight
+    masterInsight: flags.masterInsight ?? DEFAULT_FEATURES.masterInsight,
+    certificate: flags.certificate ?? DEFAULT_FEATURES.certificate
   };
 }

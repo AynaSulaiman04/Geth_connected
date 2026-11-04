@@ -23,6 +23,13 @@ function normalizeMarqueeFieldValue(key: string, value: string) {
   return trimmed;
 }
 
+/** Empty means "use the shipped default". Links must be https; images must be a site path or https URL. */
+function isValidFieldValue(key: string, value: string) {
+  const field = ALL_HOME_CONTENT_FIELDS.find((item) => item.key === key);
+  if (!field || !value || (!field.url && !field.image)) return true;
+  return value.startsWith("https://") || (field.image === true && value.startsWith("/") && !value.startsWith("//"));
+}
+
 function shouldSkipFieldForLocale(locale: string, key: string) {
   return locale === "nl" && key.startsWith("marquee") && key !== "marqueeItems";
 }
@@ -90,22 +97,28 @@ export async function updateSiteContentAction(formData: FormData): Promise<Actio
     return { ok: false, code: "INVALID_INPUT", error: "Invalid locale." };
   }
 
-  const rows = Array.from(formData.entries())
+  const entries = Array.from(formData.entries())
     .filter(([key]) => key !== "namespace" && key !== "locale")
     .filter(([key]) => ALLOWED_HOME_CONTENT_KEYS.has(key))
     .filter(([key]) => !shouldSkipFieldForLocale(locale, key))
-    .map(([key, rawValue]) => {
-      const value = String(rawValue ?? "");
-      const normalized = key.startsWith("marquee") ? normalizeMarqueeFieldValue(key, value) : value.trim();
+    .map(([key, rawValue]) => [key, key.startsWith("marquee") ? normalizeMarqueeFieldValue(key, String(rawValue ?? "")) : String(rawValue ?? "").trim()] as const);
 
-      return {
-        namespace,
-        key,
-        locale,
-        value: normalized,
-        updated_by: auth.userId
-      };
-    });
+  const invalidField = entries.find(([key, value]) => !isValidFieldValue(key, value));
+  if (invalidField) {
+    return {
+      ok: false,
+      code: "INVALID_INPUT",
+      error: `The value for "${invalidField[0]}" must be a link starting with https:// or a path starting with /.`
+    };
+  }
+
+  const rows = entries.map(([key, value]) => ({
+    namespace,
+    key,
+    locale,
+    value,
+    updated_by: auth.userId
+  }));
 
   if (!rows.length) {
     return { ok: false, code: "NO_FIELDS", error: "No homepage fields were submitted." };

@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { MailPlus, UserCheck, UserX } from "lucide-react";
+import { MailPlus, Trash2, UserCheck, UserX } from "lucide-react";
 import {
   assignManagerToTeamAction,
+  deleteCompanyPersonAction,
   removeManagerFromTeamAction,
   revokeInvitationAction,
   updateProfileStatusAction,
@@ -113,6 +114,22 @@ export function CompanyPeopleManagementPanel({
       >
         <Button type="submit" variant={person.status === "disabled" ? "primary" : "ghost"} size="sm" disabled={isPending} icon={person.status === "disabled" ? <UserCheck /> : <UserX />}>
           {person.status === "disabled" ? t("restoreAccess") : t("removeAccess")}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={isPending}
+          icon={<Trash2 />}
+          onClick={() => {
+            if (!window.confirm(t("deleteAccountConfirm"))) return;
+            const formData = new FormData();
+            formData.set("profile_id", person.id);
+            formData.set("role", person.role);
+            runAction(deleteCompanyPersonAction, formData);
+          }}
+        >
+          {t("deleteAccount")}
         </Button>
       </form>
     );

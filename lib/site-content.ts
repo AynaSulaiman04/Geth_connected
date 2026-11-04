@@ -56,3 +56,15 @@ export function pickSiteContentText(overrides: Record<string, string>, fallback:
   return custom || fallback;
 }
 
+/**
+ * Homepage overrides for one locale, plus the English overrides. The marquee's visual settings
+ * are saved only under `en` (see `updateSiteContentAction`), so they are read from there for both.
+ */
+export async function getLandingCms(locale: string) {
+  const [copy, settings] = await Promise.all([
+    getSiteContentOverrides("home", locale),
+    getSiteContentOverrides("home", "en")
+  ]);
+  return { copy, settings };
+}
+

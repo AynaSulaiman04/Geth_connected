@@ -147,6 +147,17 @@ Deno.serve(async (req) => {
   const accessToken = await getFcmAccessToken(serviceAccount);
   const sendUrl = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
 
+  // The app-icon badge shows the number of unread in-app notifications, the same number as the bell.
+  const { count: unreadCount } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .is("read_at", null);
+  const badge = unreadCount ?? 0;
+
+  // Every push opens the notifications list; the app works out the exact screen from `type`.
+  const route = payload.route || "notifications";
+
   let sent = 0;
   let invalidTokensRemoved = 0;
 
@@ -162,12 +173,16 @@ Deno.serve(async (req) => {
           message: {
             token: row.fcm_token,
             notification: { title, body },
+            apns: {
+              payload: { aps: { badge, sound: "default" } }
+            },
             // Android's small status-bar icon (ic_stat_notify) is forced to a flat white/tinted
             // silhouette by the OS on every app — that's a platform rule, not something any app
             // can override. The "logo" people actually recognize in the notification list is the
             // large icon/avatar circle, which is blank by default unless supplied explicitly here.
             android: {
               notification: {
+                notification_count: badge,
                 color: "#2B1A2D",
                 // The mobile app's actual current bird-shield mark (not the older/differently
                 // colored "official" web logo) — transparent PNG, no baked background, hosted in
@@ -178,7 +193,7 @@ Deno.serve(async (req) => {
             },
             data: {
               type,
-              route: payload.route ?? "",
+              route,
               notificationId: payload.notificationId ?? ""
             }
           }

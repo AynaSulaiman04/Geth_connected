@@ -4,7 +4,7 @@ import { getRouteForAppRole, normalizeAppRole, type AppRole } from "@/lib/auth/r
 import { DEMO_SESSION_COOKIE, type DemoRole } from "@/lib/demo-session";
 import { defaultLocale, getLocaleFromPathname, stripLocaleFromPathname, type AppLocale } from "@/i18n/routing";
 
-const PUBLIC_EXACT_PATHS = new Set(["/", "/login", "/signup", "/cards", "/pricing", "/resources", "/book-demo"]);
+const PUBLIC_EXACT_PATHS = new Set(["/", "/login", "/signup", "/cards", "/resources", "/book-demo"]);
 const PUBLIC_PREFIXES = ["/claim-card", "/give-card", "/invite"];
 const NON_LOCALIZED_PREFIXES = ["/api", "/auth", "/_next"];
 

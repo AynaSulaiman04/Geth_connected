@@ -47,7 +47,11 @@ export type PersonalDetails = {
   gender: string | null;
   birthdate: string | null;
   mobileNumber: string | null;
+  nationality: string | null;
+  street: string | null;
+  postalCode: string | null;
   city: string | null;
+  country: string | null;
 };
 
 export function AccountSettingsPanel({
@@ -135,8 +139,20 @@ export function AccountSettingsPanel({
             <Field label={t("mobileNumber")} htmlFor="settings-mobile">
               <Input id="settings-mobile" name="mobileNumber" type="tel" autoComplete="tel" placeholder="+31 6 12345678" defaultValue={personalDetails?.mobileNumber ?? ""} />
             </Field>
+            <Field label={t("nationality")} htmlFor="settings-nationality">
+              <Input id="settings-nationality" name="nationality" maxLength={80} defaultValue={personalDetails?.nationality ?? ""} />
+            </Field>
+            <Field label={t("street")} htmlFor="settings-street">
+              <Input id="settings-street" name="street" autoComplete="street-address" maxLength={120} defaultValue={personalDetails?.street ?? ""} />
+            </Field>
+            <Field label={t("postalCode")} htmlFor="settings-postal">
+              <Input id="settings-postal" name="postalCode" autoComplete="postal-code" maxLength={16} defaultValue={personalDetails?.postalCode ?? ""} />
+            </Field>
             <Field label={t("city")} htmlFor="settings-city">
               <Input id="settings-city" name="city" autoComplete="address-level2" maxLength={80} defaultValue={personalDetails?.city ?? ""} />
+            </Field>
+            <Field label={t("country")} htmlFor="settings-country">
+              <Input id="settings-country" name="country" autoComplete="country-name" maxLength={80} defaultValue={personalDetails?.country ?? ""} />
             </Field>
           </FieldGrid>
           <div style={{ marginTop: 18 }}>

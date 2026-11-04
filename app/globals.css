@@ -1750,11 +1750,16 @@ html[lang="nl"] .lp :is(h1,h2,h3,.lp-lead) {hyphens:auto}
 .lp-chip small {color:var(--ink-3);font-size:12px}
 @keyframes float{50%{transform:translateY(-8px) rotate(var(--r,0deg))}}
 .lp-hero-card {--r:-7deg}
-/* values strip */
-.lp-strip {padding:0;border-block:1px solid var(--line);background:var(--bg-soft)}
-.lp-strip-in {display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:22px 28px;font-size:14px;color:var(--ink-2)}
-.lp-strip-in span {display:inline-flex;align-items:center;gap:14px}
-.lp-strip-in span::before {content:"";width:5px;height:5px;border-radius:50%;background:var(--gold)}
+/* animated trust bar (Superadmin marquee) */
+.lp-marquee {overflow:hidden;border-block:1px solid var(--line);background:var(--marquee-bg,var(--bg-soft));color:var(--marquee-fg,var(--ink-2));padding:18px 0}
+.lp-marquee-track {display:flex;width:max-content;animation:lp-marquee var(--marquee-duration,42s) linear infinite}
+.lp-marquee:hover .lp-marquee-track {animation-play-state:paused}
+.lp-marquee-track span {display:inline-flex;align-items:center;gap:14px;padding-right:56px;font-size:14px;white-space:nowrap}
+.lp-marquee-track span::after {content:"";width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.lp-marquee-divider-line .lp-marquee-track span::after {width:28px;height:1px;border-radius:0}
+.lp-marquee-divider-none .lp-marquee-track span::after {display:none}
+@keyframes lp-marquee {from {transform:translateX(0)} to {transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce) {.lp-marquee-track {animation:none;width:auto;flex-wrap:wrap;justify-content:center;row-gap:12px} .lp-marquee-track span[aria-hidden="true"] {display:none}}
 /* how it works */
 .lp-how {background:var(--bg)}
 .lp-steps {display:grid;grid-template-columns:repeat(5,1fr);gap:28px;position:relative}
@@ -1816,7 +1821,6 @@ html[lang="nl"] .lp :is(h1,h2,h3,.lp-lead) {hyphens:auto}
 .lp-moment .lp-lead {margin-bottom:34px}
 .lp-photo {position:relative}
 .lp-photo img.lp-main {width:100%;border-radius:28px;aspect-ratio:4/3.3;object-fit:cover;box-shadow:var(--shadow)}
-.lp-photo .lp-bird {position:absolute;left:-28px;bottom:-28px;width:96px;height:96px;background:var(--bg);border-radius:50%;padding:22px;object-fit:contain;box-shadow:var(--shadow)}
 /* cta */
 .lp-cta {padding:0 0 112px}
 .lp-cta-box {position:relative;overflow:hidden;background:var(--purple);border-radius:32px;padding:96px 64px;text-align:center;color:#fff}
@@ -1870,9 +1874,7 @@ html[lang="nl"] .lp :is(h1,h2,h3,.lp-lead) {hyphens:auto}
 .lp-badges {gap:12px}
 .lp-rc {flex-basis:220px}
 .lp-rail {padding-inline:20px;margin:0 -20px}
-.lp-strip-in {justify-content:center}
 .lp-trust {gap:16px}
-.lp-photo .lp-bird {left:12px;bottom:-24px;width:76px}
 .lp-chip {right:0}
 }
 /* Equalised line boxes: single-line labels/headings round up to whole pixels (as the reference design does). */
@@ -2315,6 +2317,8 @@ select.lp-input {padding-right:44px;cursor:pointer;background-image:url("data:im
 .lp-tabbar .lp-active svg {color:var(--gold-ink)}
 .lp-miles-row {grid-template-columns:repeat(3,minmax(0,1fr))}
 .lp-app-quick {order:3;flex-basis:100%}
+/* Keep form buttons (e.g. Save on admin forms) clear of the fixed bottom tab bar. */
+.lp-form-foot {margin-bottom:96px}
 }
 @media (max-width:640px){
 .lp-grid-two,.lp-grid-three {grid-template-columns:minmax(0,1fr)}

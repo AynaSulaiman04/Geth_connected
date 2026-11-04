@@ -7,7 +7,7 @@ import { LandingEffects } from "@/components/landing/LandingEffects";
 import { PublicNav } from "@/components/landing/PublicNav";
 import { getLocalizedDashboardHref, localizePublicHref, publicNavLinks } from "@/lib/navigation/public-nav";
 import type { AppLocale } from "@/i18n/routing";
-import { getSiteContentOverrides, pickSiteContentText } from "@/lib/site-content";
+import { getLandingCms, pickSiteContentText } from "@/lib/site-content";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function localizeHref(href: string, locale: string) {
@@ -48,13 +48,14 @@ export async function PublicSiteChrome({
   const signedInUser = await getPublicUserState(locale);
   const nav = await getTranslations({ locale, namespace: "nav" });
   const lp = await getTranslations({ locale, namespace: "landingV2" });
-  const overrides = await getSiteContentOverrides("home", locale);
-  const cmsText = (key: string, fallback: string) => pickSiteContentText(overrides, fallback, key);
+  const cms = await getLandingCms(locale);
+  // Superadmin text wins; an empty CMS value falls back to the shipped landingV2 copy.
+  const c = (key: string) => pickSiteContentText(cms.copy, lp(key), key);
+  const teamdayHref = cms.copy.teamdayUrl?.trim() || siteConfig.teamdayUrl;
 
   const navLabelKeys = {
     howItWorks: "nHow",
     cards: "nCards",
-    pricing: "nPricing",
     support: "nSupport",
     visionMission: "nVision"
   } as const;
@@ -62,18 +63,18 @@ export async function PublicSiteChrome({
     href: localizeHref(link.href, locale),
     label: lp(navLabelKeys[link.labelKey])
   }));
-  const demoLabel = ctaLabel === "Book a demo" ? lp("nDemo") : ctaLabel;
-  const demoHref = localizeHref(ctaHref, locale);
+  const demoLabel = ctaLabel === "Book a demo" ? c("nDemo") : ctaLabel;
+  const demoHref = ctaHref === "/book-demo" ? teamdayHref : localizeHref(ctaHref, locale);
   const primaryLabel = signedInUser ? lp("openDashboard") : demoLabel;
   const primaryHref = signedInUser ? signedInUser.dashboardHref : demoHref;
   const secondaryLabel = signedInUser ? lp("signOut") : lp("nLogin");
   const secondaryHref = signedInUser ? "/auth/signout" : localizeHref("/login", locale);
 
-  const ctaEyebrow = lp("ctaEye");
-  const ctaTitle = lp("ctaT");
-  const ctaCopy = lp("ctaP");
-  const ctaButtonLabel = lp("nDemo");
-  const ctaButtonHref = localizeHref(cmsText("finalCtaButtonHref", "/book-demo"), locale);
+  const ctaEyebrow = c("ctaEye");
+  const ctaTitle = c("ctaT");
+  const ctaCopy = c("ctaP");
+  const ctaButtonLabel = c("gCta");
+  const ctaButtonHref = teamdayHref;
 
   const homeHref = `/${locale}`;
   const footerColumns = [
@@ -81,8 +82,7 @@ export async function PublicSiteChrome({
       title: lp("fP"),
       links: [
         { href: localizeHref("/#how-it-works", locale), label: lp("nHow") },
-        { href: localizeHref("/#cards", locale), label: lp("nCards") },
-        { href: localizeHref("/pricing", locale), label: lp("nPricing") }
+        { href: localizeHref("/#cards", locale), label: lp("nCards") }
       ]
     },
     {
@@ -90,7 +90,7 @@ export async function PublicSiteChrome({
       links: [
         { href: localizeHref("/vision-mission", locale), label: lp("nVision") },
         { href: localizeHref("/resources", locale), label: lp("nSupport") },
-        { href: demoHref, label: lp("nDemo") }
+        { href: demoHref, label: c("nDemo") }
       ]
     },
     {
@@ -140,9 +140,6 @@ export async function PublicSiteChrome({
                     {ctaButtonLabel}
                   </Button>
                 ) : null}
-                <Button href={localizeHref("/pricing", locale)} variant="ghost">
-                  {lp("mPrice")}
-                </Button>
               </div>
             </div>
           </div>

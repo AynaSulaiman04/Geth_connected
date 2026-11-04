@@ -55,8 +55,10 @@ export async function GET(request: NextRequest) {
     getTranslations({ locale, namespace: "employeeDashboard" })
   ]);
 
+  // The fallback texts contain a {name} placeholder that is filled in later, so it is passed through as-is here.
+  // Without a value for it the translation library falls back to the English text, even in Dutch.
   const categoryFallbacks = Object.fromEntries(
-    Object.entries(CATEGORY_FALLBACK_KEYS).map(([category, key]) => [category, t(key)])
+    Object.entries(CATEGORY_FALLBACK_KEYS).map(([category, key]) => [category, t(key, { name: "{name}" })])
   );
 
   const signals = await fetchEmployeeRecognitionSignals(
@@ -65,7 +67,7 @@ export async function GET(request: NextRequest) {
       emptyTitle: t("emptySignalTitle"),
       emptyDetail: t("emptySignalDetail"),
       insightTitle: t("coachingInsightTitle"),
-      fallbackInsight: t("coachingFallbackDefault"),
+      fallbackInsight: t("coachingFallbackDefault", { name: "{name}" }),
       categoryFallbacks
     },
     "hidden_patterns"

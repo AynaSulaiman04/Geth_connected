@@ -70,4 +70,27 @@ function normalizeMarqueeColor(value: string, defaultHex: string) {
   return normalized;
 }
 
+/**
+ * Builds the public marquee config. Visual settings come from the English overrides (they are
+ * stored once, for both languages); items come from the overrides of the visitor's locale.
+ */
+export function buildMarqueeConfig(
+  settingOverrides: Record<string, string>,
+  itemOverrides: Record<string, string>,
+  locale: string
+): MarqueeConfig {
+  const setting = (key: keyof typeof DEFAULT_MARQUEE_SETTINGS) =>
+    settingOverrides[key]?.trim() || DEFAULT_MARQUEE_SETTINGS[key];
 
+  const speed = Number(setting("marqueeScrollSpeed"));
+  const storedItems = parseMarqueeItems(itemOverrides.marqueeItems);
+
+  return {
+    enabled: setting("marqueeEnabled") !== "0",
+    scrollSpeed: Number.isFinite(speed) && speed >= 8 ? speed : Number(DEFAULT_MARQUEE_SETTINGS.marqueeScrollSpeed),
+    backgroundColor: normalizeMarqueeColor(setting("marqueeBackgroundColor"), "#fffdf8"),
+    textColor: normalizeMarqueeColor(setting("marqueeTextColor"), "#2a173d"),
+    dividerStyle: parseMarqueeDividerStyle(setting("marqueeDividerStyle")),
+    items: storedItems.length ? storedItems : getDefaultMarqueeItemsForLocale(locale)
+  };
+}

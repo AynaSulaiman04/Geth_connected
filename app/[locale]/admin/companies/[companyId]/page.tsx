@@ -5,11 +5,13 @@ import { Building2, Shield, Star, UserRound, UsersRound } from "lucide-react";
 import {
   createCompanyInviteFromAdminAction,
   updateCompanyCardCategoriesAction,
+  updateCompanyCardReleaseModeAction,
   updateCompanyContactAction,
   updateCompanyInsightFeaturesAction,
   updateCompanyStatusAction
 } from "@/app/actions/adminControls";
 import { AdminTeamDeleteButton } from "@/components/AdminTeamDeleteButton";
+import { AdminUserDeleteButton } from "@/components/AdminUserDeleteButton";
 import { DashboardShell } from "@/components/DashboardShell";
 import { EmptyState } from "@/components/EmptyState";
 import { MetricCard } from "@/components/MetricCard";
@@ -48,6 +50,7 @@ type Company = {
   contact_name: string | null;
   contact_phone: string | null;
   contact_email: string | null;
+  card_release_mode: string | null;
 };
 
 type ProfileRow = {
@@ -134,7 +137,7 @@ export default async function AdminCompanyDetailPage({
   ] = await Promise.all([
     supabase
       .from("companies")
-      .select("id, company_name, slug, industry, subscription_plan, subscription_status, status, created_at, contact_name, contact_phone, contact_email")
+      .select("id, company_name, slug, industry, subscription_plan, subscription_status, status, created_at, contact_name, contact_phone, contact_email, card_release_mode")
       .eq("id", companyId)
       .maybeSingle<Company>(),
     supabase
@@ -240,7 +243,21 @@ export default async function AdminCompanyDetailPage({
             <Checkbox name="hiddenPatterns" defaultChecked={insightFeatures.hiddenPatterns} label={t("insightFeatureHiddenPatterns")} />
             <Checkbox name="milestones" defaultChecked={insightFeatures.milestones} label={t("insightFeatureMilestones")} />
             <Checkbox name="masterInsight" defaultChecked={insightFeatures.masterInsight} label={t("insightFeatureMasterInsight")} />
+            <Checkbox name="certificate" defaultChecked={insightFeatures.certificate} label={t("insightFeatureCertificate")} />
             <Button variant="ghost" size="sm" type="submit">{t("saveInsightFeaturesButton")}</Button>
+          </form>
+        </Panel>
+
+        <Panel title={t("cardReleaseTitle")} description={t("cardReleaseCopy")}>
+          <form action={updateCompanyCardReleaseModeAction} className="lp-check-form">
+            <input type="hidden" name="companyId" value={company.id} />
+            <Field label={t("cardReleaseTitle")} htmlFor="cardReleaseMode">
+              <Select id="cardReleaseMode" name="cardReleaseMode" defaultValue={company.card_release_mode === "all" ? "all" : "monthly"}>
+                <option value="monthly">{t("cardReleaseMonthly")}</option>
+                <option value="all">{t("cardReleaseAll")}</option>
+              </Select>
+            </Field>
+            <Button variant="ghost" size="sm" type="submit">{t("saveCardReleaseButton")}</Button>
           </form>
         </Panel>
 
@@ -369,7 +386,7 @@ export default async function AdminCompanyDetailPage({
         {companyProfiles.length ? (
           <>
             <Table className="lp-table-flat lp-table-stack">
-              <thead><tr><th>{t("tableName")}</th><th>{t("tableEmail")}</th><th>{t("tableRole")}</th><th>{t("tableTeam")}</th><th>{t("tableStatus")}</th></tr></thead>
+              <thead><tr><th>{t("tableName")}</th><th>{t("tableEmail")}</th><th>{t("tableRole")}</th><th>{t("tableTeam")}</th><th>{t("tableStatus")}</th><th>{t("tablePersonActions")}</th></tr></thead>
               <tbody>
                 {companyProfiles.map((profile) => (
                   <tr key={profile.id}>
@@ -378,6 +395,14 @@ export default async function AdminCompanyDetailPage({
                     <td data-label={t("tableRole")}>{profile.role.replace("_", " ")}</td>
                     <td data-label={t("tableTeam")}>{profile.team_id ? teamMap.get(profile.team_id) ?? t("assignedTeam") : tc("unassigned")}</td>
                     <td data-label={t("tableStatus")}><StatusPill raw={profile.status ?? "active"}>{profile.status ?? "active"}</StatusPill></td>
+                    <td data-label={t("tablePersonActions")}>
+                      <AdminUserDeleteButton
+                        userId={profile.id}
+                        companyId={company.id}
+                        deleteLabel={t("deleteUserButton")}
+                        confirmMessage={t("deleteUserConfirm")}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>

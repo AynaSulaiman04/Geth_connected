@@ -65,10 +65,11 @@ export default async function AdminSettingsPage({
   const billingFormValues = platformBillingSettingsToFormValues(billingSettingsRow, getEnvInvoiceConfig());
   const missingInvoiceFields = await getMissingInvoiceConfig(supabase);
 
-  const [growthTimelinePromptRow, hiddenPatternsPromptRow, masterPromptRow] = await Promise.all([
+  const [growthTimelinePromptRow, hiddenPatternsPromptRow, storyPromptRow, summaryPromptRow] = await Promise.all([
     loadAiMasterPromptSettings(supabase, "growth_timeline"),
     loadAiMasterPromptSettings(supabase, "hidden_patterns"),
-    loadAiMasterPromptSettings(supabase, "master_prompt")
+    loadAiMasterPromptSettings(supabase, "story_prompt"),
+    loadAiMasterPromptSettings(supabase, "summary_prompt")
   ]);
 
   async function resolveUpdatedByLabel(updatedBy: string | null) {
@@ -81,10 +82,11 @@ export default async function AdminSettingsPage({
     return `${updatedByProfile?.first_name ?? ""} ${updatedByProfile?.last_name ?? ""}`.trim() || null;
   }
 
-  const [growthTimelineUpdatedByLabel, hiddenPatternsUpdatedByLabel, masterPromptUpdatedByLabel] = await Promise.all([
+  const [growthTimelineUpdatedByLabel, hiddenPatternsUpdatedByLabel, storyPromptUpdatedByLabel, summaryPromptUpdatedByLabel] = await Promise.all([
     resolveUpdatedByLabel(growthTimelinePromptRow?.updated_by ?? null),
     resolveUpdatedByLabel(hiddenPatternsPromptRow?.updated_by ?? null),
-    resolveUpdatedByLabel(masterPromptRow?.updated_by ?? null)
+    resolveUpdatedByLabel(storyPromptRow?.updated_by ?? null),
+    resolveUpdatedByLabel(summaryPromptRow?.updated_by ?? null)
   ]);
 
   const checks = [
@@ -192,13 +194,24 @@ export default async function AdminSettingsPage({
           />
           <AiMasterPromptSettingsForm
             locale={locale}
-            insightType="master_prompt"
-            title={t("aiPromptSettingsMasterPromptTitle")}
-            copy={t("aiPromptSettingsMasterPromptCopy")}
-            toneGuidance={masterPromptRow?.tone_guidance ?? ""}
-            isDefault={!masterPromptRow?.tone_guidance}
-            updatedByLabel={masterPromptUpdatedByLabel}
-            updatedAt={masterPromptRow?.updated_at ?? null}
+            insightType="summary_prompt"
+            title={t("aiPromptSettingsSummaryTitle")}
+            copy={t("aiPromptSettingsSummaryCopy")}
+            toneGuidance={summaryPromptRow?.tone_guidance ?? ""}
+            isDefault={!summaryPromptRow?.tone_guidance}
+            updatedByLabel={summaryPromptUpdatedByLabel}
+            updatedAt={summaryPromptRow?.updated_at ?? null}
+            statusCode={settings}
+          />
+          <AiMasterPromptSettingsForm
+            locale={locale}
+            insightType="story_prompt"
+            title={t("aiPromptSettingsStoryTitle")}
+            copy={t("aiPromptSettingsStoryCopy")}
+            toneGuidance={storyPromptRow?.tone_guidance ?? ""}
+            isDefault={!storyPromptRow?.tone_guidance}
+            updatedByLabel={storyPromptUpdatedByLabel}
+            updatedAt={storyPromptRow?.updated_at ?? null}
             statusCode={settings}
           />
       </Grid>

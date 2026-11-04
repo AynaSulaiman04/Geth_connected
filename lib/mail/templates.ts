@@ -1,3 +1,5 @@
+import { recognitionEmailCopy, type NotificationLocale } from "@/lib/notifications-i18n";
+
 type InviteEmailInput = {
   recipientEmail: string;
   inviteLink: string;
@@ -68,8 +70,9 @@ function emailPrimaryButton(href: string, label: string) {
   `;
 }
 
-function emailAccountCard(email: string, displayName?: string | null) {
-  const label = displayName?.trim() ? "Signing in as" : "Your account";
+function emailAccountCard(email: string, displayName?: string | null, locale: NotificationLocale = "en") {
+  const nl = locale === "nl";
+  const label = displayName?.trim() ? (nl ? "Inloggen als" : "Signing in as") : nl ? "Jouw account" : "Your account";
   const primary = displayName?.trim() || email;
 
   return `
@@ -85,9 +88,13 @@ function emailAccountCard(email: string, displayName?: string | null) {
   `;
 }
 
-function emailFallbackLink(href: string) {
+function emailFallbackLink(href: string, locale: NotificationLocale = "en") {
+  const intro =
+    locale === "nl"
+      ? "Werkt de knop niet? Kopieer en plak deze beveiligde link in je browser:"
+      : "If the button does not work, copy and paste this secure link into your browser:";
   return `
-    <p style="margin:28px 0 8px;font-size:13px;line-height:1.6;color:${emailColors.muted};">If the button does not work, copy and paste this secure link into your browser:</p>
+    <p style="margin:28px 0 8px;font-size:13px;line-height:1.6;color:${emailColors.muted};">${intro}</p>
     <p style="word-break:break-all;margin:0;font-size:12px;line-height:1.6;color:${emailColors.link};">${href}</p>
   `;
 }
@@ -95,11 +102,13 @@ function emailFallbackLink(href: string) {
 function emailShell({
   subtitle,
   bodyHtml,
-  footerHtml
+  footerHtml,
+  locale = "en"
 }: {
   subtitle: string;
   bodyHtml: string;
   footerHtml?: string;
+  locale?: NotificationLocale;
 }) {
   return `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0;padding:0;background:${emailColors.pageBg};font-family:${emailFontStack};color:${emailColors.ink};">
@@ -118,7 +127,7 @@ function emailShell({
                 : ""
             }
           </table>
-          <p style="margin:18px 0 0;font-size:11px;line-height:1.5;color:${emailColors.muted};">Sent by GETH® · info@geth.pro</p>
+          <p style="margin:18px 0 0;font-size:11px;line-height:1.5;color:${emailColors.muted};">${locale === "nl" ? "Verzonden door" : "Sent by"} GETH® · info@geth.pro</p>
         </td>
       </tr>
     </table>
@@ -304,71 +313,130 @@ type MagicLinkEmailInput = {
   magicLink: string;
   mode: "login" | "signup";
   displayName?: string | null;
+  locale?: NotificationLocale;
 };
 
-export function getMagicLinkEmailSubject(mode: MagicLinkEmailInput["mode"]) {
-  return mode === "signup" ? "Finish your GETH® account setup" : "Your GETH® sign-in link";
+function magicLinkCopy(mode: MagicLinkEmailInput["mode"], locale: NotificationLocale, accountLabel: string) {
+  const signup = mode === "signup";
+  if (locale === "nl") {
+    return {
+      subject: signup ? "Rond je GETH®-account af" : "Je GETH®-inloglink",
+      headline: signup ? "Rond de installatie van je GETH®-account af" : "Log in op je GETH®-werkruimte",
+      copy: signup
+        ? "Tik op de knop hieronder om je e-mailadres te bevestigen en je GETH®-account in te stellen. Deze beveiligde link logt je automatisch in."
+        : "Tik op de knop hieronder om in te loggen op je GETH®-werkruimte. Deze eenmalige link is privé voor jouw account en verloopt snel.",
+      button: signup ? `Installatie afronden voor ${accountLabel}` : `Inloggen als ${accountLabel}`,
+      kicker: "Veilig inloggen",
+      footer: "Heb je deze e-mail niet aangevraagd? Dan kun je hem negeren. Deze link kan maar één keer worden gebruikt.",
+      textFooter: "Heb je deze e-mail niet aangevraagd? Dan kun je hem negeren.",
+      accountWord: "Account",
+      nameWord: "Naam",
+      subtitle: "Waarderen geeft energie"
+    };
+  }
+  return {
+    subject: signup ? "Finish your GETH® account setup" : "Your GETH® sign-in link",
+    headline: signup ? "Finish setting up your GETH® account" : "Sign in to your GETH® workspace",
+    copy: signup
+      ? "Tap the button below to confirm your email and complete your GETH® account setup. This secure link signs you in automatically."
+      : "Tap the button below to sign in to your GETH® workspace. This one-time link is private to your account and expires shortly.",
+    button: signup ? `Complete setup for ${accountLabel}` : `Sign in as ${accountLabel}`,
+    kicker: "Secure sign-in",
+    footer: "If you did not request this email, you can ignore it. This link can only be used once.",
+    textFooter: "If you did not request this email, you can ignore it.",
+    accountWord: "Account",
+    nameWord: "Name",
+    subtitle: "Recognize to energize"
+  };
 }
 
-export function getMagicLinkEmailHtml({ recipientEmail, magicLink, mode, displayName }: MagicLinkEmailInput) {
+export function getMagicLinkEmailSubject(mode: MagicLinkEmailInput["mode"], locale: NotificationLocale = "en") {
+  return magicLinkCopy(mode, locale, "").subject;
+}
+
+export function getMagicLinkEmailHtml({ recipientEmail, magicLink, mode, displayName, locale = "en" }: MagicLinkEmailInput) {
   const accountLabel = displayName?.trim() || recipientEmail;
-  const headline = mode === "signup" ? "Finish setting up your GETH® account" : "Sign in to your GETH® workspace";
-  const copy =
-    mode === "signup"
-      ? "Tap the button below to confirm your email and complete your GETH® account setup. This secure link signs you in automatically."
-      : "Tap the button below to sign in to your GETH® workspace. This one-time link is private to your account and expires shortly.";
-  const buttonLabel = mode === "signup" ? `Complete setup for ${accountLabel}` : `Sign in as ${accountLabel}`;
+  const copy = magicLinkCopy(mode, locale, accountLabel);
 
   return emailShell({
-    subtitle: "Recognize to energize",
+    subtitle: copy.subtitle,
     bodyHtml: `
-      <p style="margin:0 0 10px;color:#b98325;font-size:12px;font-weight:800;letter-spacing:0.24em;text-transform:uppercase;">Secure sign-in</p>
-      <h1 style="margin:0 0 14px;font-size:34px;line-height:1.05;color:${emailColors.ink};">${headline}</h1>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:${emailColors.muted};">${copy}</p>
-      ${emailAccountCard(recipientEmail, displayName)}
-      ${emailPrimaryButton(magicLink, buttonLabel)}
-      ${emailFallbackLink(magicLink)}
+      <p style="margin:0 0 10px;color:#b98325;font-size:12px;font-weight:800;letter-spacing:0.24em;text-transform:uppercase;">${copy.kicker}</p>
+      <h1 style="margin:0 0 14px;font-size:34px;line-height:1.05;color:${emailColors.ink};">${copy.headline}</h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:${emailColors.muted};">${copy.copy}</p>
+      ${emailAccountCard(recipientEmail, displayName, locale)}
+      ${emailPrimaryButton(magicLink, copy.button)}
+      ${emailFallbackLink(magicLink, locale)}
     `,
-    footerHtml: "If you did not request this email, you can ignore it. This link can only be used once."
+    footerHtml: copy.footer,
+    locale
   });
 }
 
-export function getMagicLinkEmailText({ recipientEmail, magicLink, mode, displayName }: MagicLinkEmailInput) {
+export function getMagicLinkEmailText({ recipientEmail, magicLink, mode, displayName, locale = "en" }: MagicLinkEmailInput) {
   const accountLabel = displayName?.trim() || recipientEmail;
-  const headline = mode === "signup" ? "Finish setting up your GETH® account" : "Sign in to your GETH® workspace";
-  const buttonLabel = mode === "signup" ? `Complete setup for ${accountLabel}` : `Sign in as ${accountLabel}`;
+  const copy = magicLinkCopy(mode, locale, accountLabel);
 
-  return `${headline}\n\nAccount: ${recipientEmail}\n${displayName?.trim() ? `Name: ${displayName.trim()}\n` : ""}\n${buttonLabel}:\n${magicLink}\n\nIf you did not request this email, you can ignore it.`;
+  return `${copy.headline}\n\n${copy.accountWord}: ${recipientEmail}\n${displayName?.trim() ? `${copy.nameWord}: ${displayName.trim()}\n` : ""}\n${copy.button}:\n${magicLink}\n\n${copy.textFooter}`;
 }
 
 type PasswordResetEmailInput = {
   recipientEmail: string;
   resetLink: string;
+  locale?: NotificationLocale;
 };
 
-export function getPasswordResetEmailSubject() {
-  return "Reset your GETH® password";
+function passwordResetCopy(locale: NotificationLocale) {
+  return locale === "nl"
+    ? {
+        subject: "Reset je GETH®-wachtwoord",
+        kicker: "Veilig account herstellen",
+        headline: "Reset je GETH®-wachtwoord",
+        copy: "Gebruik de knop hieronder om een nieuw wachtwoord in te stellen voor je GETH®-account.",
+        button: "Wachtwoord resetten",
+        footer: "Heb je deze e-mail niet aangevraagd? Dan kun je hem negeren.",
+        sentTo: (email: string) => `Deze link is verzonden naar ${email}.`,
+        subtitle: "Waarderen geeft energie"
+      }
+    : {
+        subject: "Reset your GETH® password",
+        kicker: "Secure account recovery",
+        headline: "Reset your GETH® password",
+        copy: "Use the button below to set a new password for your GETH® account.",
+        button: "Reset password",
+        footer: "If you did not request this email, you can ignore it.",
+        sentTo: (email: string) => `This link was sent to ${email}.`,
+        subtitle: "Recognize to energize"
+      };
 }
 
-export function getPasswordResetEmailHtml({ recipientEmail, resetLink }: PasswordResetEmailInput) {
+export function getPasswordResetEmailSubject(locale: NotificationLocale = "en") {
+  return passwordResetCopy(locale).subject;
+}
+
+export function getPasswordResetEmailHtml({ recipientEmail, resetLink, locale = "en" }: PasswordResetEmailInput) {
+  const copy = passwordResetCopy(locale);
+
   return emailShell({
-    subtitle: "Recognize to energize",
+    subtitle: copy.subtitle,
     bodyHtml: `
-      <p style="margin:0 0 10px;color:#b98325;font-size:12px;font-weight:800;letter-spacing:0.24em;text-transform:uppercase;">Secure account recovery</p>
-      <h1 style="margin:0 0 14px;font-size:34px;line-height:1.05;color:${emailColors.ink};">Reset your GETH® password</h1>
+      <p style="margin:0 0 10px;color:#b98325;font-size:12px;font-weight:800;letter-spacing:0.24em;text-transform:uppercase;">${copy.kicker}</p>
+      <h1 style="margin:0 0 14px;font-size:34px;line-height:1.05;color:${emailColors.ink};">${copy.headline}</h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:${emailColors.muted};">
-        Use the button below to set a new password for your GETH® account.
+        ${copy.copy}
       </p>
-      ${emailAccountCard(recipientEmail)}
-      ${emailPrimaryButton(resetLink, "Reset password")}
-      ${emailFallbackLink(resetLink)}
+      ${emailAccountCard(recipientEmail, null, locale)}
+      ${emailPrimaryButton(resetLink, copy.button)}
+      ${emailFallbackLink(resetLink, locale)}
     `,
-    footerHtml: "If you did not request this email, you can ignore it."
+    footerHtml: copy.footer,
+    locale
   });
 }
 
-export function getPasswordResetEmailText({ recipientEmail, resetLink }: PasswordResetEmailInput) {
-  return `Reset your GETH® password\n\nThis link was sent to ${recipientEmail}.\n\nReset password:\n${resetLink}\n\nIf you did not request this email, you can ignore it.`;
+export function getPasswordResetEmailText({ recipientEmail, resetLink, locale = "en" }: PasswordResetEmailInput) {
+  const copy = passwordResetCopy(locale);
+  return `${copy.headline}\n\n${copy.sentTo(recipientEmail)}\n\n${copy.button}:\n${resetLink}\n\n${copy.footer}`;
 }
 
 type RecognitionEmailInput = {
@@ -378,10 +446,11 @@ type RecognitionEmailInput = {
   personalNote?: string | null;
   dashboardUrl: string;
   acknowledgementPending?: boolean;
+  locale?: NotificationLocale;
 };
 
-export function getRecognitionEmailSubject(giverName: string) {
-  return `${giverName} recognized you on GETH®`;
+export function getRecognitionEmailSubject(giverName: string, locale: NotificationLocale = "nl") {
+  return recognitionEmailCopy(locale).subject(giverName);
 }
 
 export function getRecognitionEmailText({
@@ -390,18 +459,20 @@ export function getRecognitionEmailText({
   cardTitle,
   personalNote,
   dashboardUrl,
-  acknowledgementPending
+  acknowledgementPending,
+  locale = "nl"
 }: RecognitionEmailInput) {
+  const copy = recognitionEmailCopy(locale);
   const lines = [
-    `Hi,`,
+    copy.greeting,
     "",
-    `${giverName} gave you a ${cardTitle} recognition card on GETH®.`,
-    acknowledgementPending ? "Please open GETH® to acknowledge that you received it." : "",
-    personalNote?.trim() ? `Personal note: ${personalNote.trim()}` : "",
+    copy.gave(giverName, cardTitle),
+    acknowledgementPending ? copy.ackHint : "",
+    personalNote?.trim() ? `${copy.noteLabel} ${personalNote.trim()}` : "",
     "",
-    `Open your dashboard: ${dashboardUrl}`,
+    `${copy.dashboardLink} ${dashboardUrl}`,
     "",
-    `This message was sent to ${recipientEmail}.`
+    copy.sentTo(recipientEmail)
   ];
   return lines.filter(Boolean).join("\n");
 }
@@ -412,24 +483,27 @@ export function getRecognitionEmailHtml({
   cardTitle,
   personalNote,
   dashboardUrl,
-  acknowledgementPending
+  acknowledgementPending,
+  locale = "nl"
 }: RecognitionEmailInput) {
+  const copy = recognitionEmailCopy(locale);
   const noteBlock = personalNote?.trim()
     ? `<p style="margin:0 0 18px;padding:14px 16px;border-radius:14px;background:${emailColors.pageBg};border:1px solid ${emailColors.border};color:${emailColors.ink};font-size:15px;line-height:1.6;">${personalNote.trim()}</p>`
     : "";
 
   return emailShell({
-    subtitle: "Recognize to energize",
+    subtitle: copy.subtitle,
     bodyHtml: `
-      <p style="margin:0 0 10px;color:#b98325;font-size:12px;font-weight:800;letter-spacing:0.24em;text-transform:uppercase;">Recognition received</p>
-      <h1 style="margin:0 0 14px;font-size:30px;line-height:1.1;color:${emailColors.ink};">${giverName} gave you ${cardTitle}</h1>
+      <p style="margin:0 0 10px;color:#b98325;font-size:12px;font-weight:800;letter-spacing:0.24em;text-transform:uppercase;">${copy.kicker}</p>
+      <h1 style="margin:0 0 14px;font-size:30px;line-height:1.1;color:${emailColors.ink};">${copy.heading(giverName, cardTitle)}</h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:${emailColors.muted};">
-        ${acknowledgementPending ? "Open GETH® to acknowledge this card and keep your recognition momentum going." : "Your teammate shared recognition with you on GETH®."}
+        ${acknowledgementPending ? copy.lead.ack : copy.lead.done}
       </p>
       ${noteBlock}
-      ${emailPrimaryButton(dashboardUrl, "Open your dashboard")}
-      ${emailFallbackLink(dashboardUrl)}
+      ${emailPrimaryButton(dashboardUrl, copy.button)}
+      ${emailFallbackLink(dashboardUrl, locale)}
     `,
-    footerHtml: `Sent to <strong>${recipientEmail}</strong>`
+    footerHtml: `${copy.footerSentTo} <strong>${recipientEmail}</strong>`,
+    locale
   });
 }

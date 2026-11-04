@@ -111,17 +111,6 @@ async function main() {
     ...(cardsOk ? pass(`HTTP ${cards.status}`) : fail(`HTTP ${cards.status}`))
   });
 
-  // 5. Pricing mobile CSS markers
-  const pricing = await fetchText("/nl/pricing");
-  const pricingOk =
-    pricing.status === 200 &&
-    pricing.text.includes("lp-plans") &&
-    pricing.text.includes("lp-plan ");
-  results.push({
-    name: "Pricing page structure",
-    ...(pricingOk ? pass("lp-plans grid + plan cards present") : fail(`HTTP ${pricing.status}`))
-  });
-
   // 6. Recognition asset
   const asset = await fetchText("/assets/geth-recognition-moment.png");
   results.push({

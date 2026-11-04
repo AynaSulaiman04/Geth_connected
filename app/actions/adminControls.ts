@@ -354,7 +354,8 @@ export async function updateCompanyInsightFeaturesAction(formData: FormData) {
     growthTimeline: formData.get("growthTimeline") === "on",
     hiddenPatterns: formData.get("hiddenPatterns") === "on",
     milestones: formData.get("milestones") === "on",
-    masterInsight: formData.get("masterInsight") === "on"
+    masterInsight: formData.get("masterInsight") === "on",
+    certificate: formData.get("certificate") === "on"
   };
 
   const { error } = await auth.supabase
@@ -363,6 +364,66 @@ export async function updateCompanyInsightFeaturesAction(formData: FormData) {
     .eq("id", companyId);
 
   if (error) {
+    return;
+  }
+
+  revalidatePath(`/admin/companies/${companyId}`);
+}
+
+/**
+ * Role: `platform_admin`/`super_admin` only. Sets how the company's card deck is released to employees:
+ * `all` (every card at once) or `monthly` (one C per month). Read by the mobile app via
+ * `/api/mobile/v1/company-settings`.
+ */
+export async function updateCompanyCardReleaseModeAction(formData: FormData) {
+  const companyId = String(formData.get("companyId") ?? "");
+  const mode = String(formData.get("cardReleaseMode") ?? "");
+  if (!companyId || !["all", "monthly"].includes(mode)) {
+    return;
+  }
+
+  const auth = await requirePlatformAdmin();
+  if (!auth.ok) {
+    return;
+  }
+
+  const { error } = await auth.supabase
+    .from("companies")
+    .update({ card_release_mode: mode })
+    .eq("id", companyId);
+
+  if (error) {
+    return;
+  }
+
+  revalidatePath(`/admin/companies/${companyId}`);
+}
+
+/**
+ * Role: `platform_admin`/`super_admin` only. Permanently deletes one person's login and profile.
+ * Their received recognitions stay for team statistics (see migration 043).
+ */
+export async function deleteUserAccountAction(formData: FormData) {
+  const userId = String(formData.get("userId") ?? "").trim();
+  const companyId = String(formData.get("companyId") ?? "").trim();
+  if (!userId || !companyId) {
+    return;
+  }
+
+  const auth = await requirePlatformAdmin();
+  if (!auth.ok) {
+    return;
+  }
+
+  if (auth.user.id === userId) {
+    return;
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.auth.admin.deleteUser(userId);
+
+  if (error) {
+    console.error("[admin-controls] deleteUser failed", { userId, message: error.message });
     return;
   }
 

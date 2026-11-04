@@ -11,6 +11,8 @@ const MAX_TONE_GUIDANCE_LENGTH = 4000;
 function resolveInsightType(value: FormDataEntryValue | null): InsightType {
   if (value === "hidden_patterns") return "hidden_patterns";
   if (value === "master_prompt") return "master_prompt";
+  if (value === "summary_prompt") return "summary_prompt";
+  if (value === "story_prompt") return "story_prompt";
   return "growth_timeline";
 }
 

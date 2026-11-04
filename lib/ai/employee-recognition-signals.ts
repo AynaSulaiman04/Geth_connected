@@ -207,6 +207,8 @@ async function generateWithGroq(context: EmployeeSignalsContext, insightType: In
   ];
 }
 
+const AI_SIGNALS_CACHE_SECONDS = 6 * 60 * 60;
+
 function buildCacheKey(context: EmployeeSignalsContext, insightType: InsightType) {
   const digest = [
     context.employeeId,
@@ -244,18 +246,15 @@ export async function getEmployeeRecognitionSignals(
     return templateFallback();
   }
 
+  // Only a successful AI result is cached. A failure (for example the provider's rate limit) throws out of the
+  // cached function, so it is never stored, and the template fallback below is used for this request only.
   const cached = unstable_cache(
-    async () => {
-      try {
-        return await generateWithGroq(context, insightType);
-      } catch (error) {
-        console.warn("Employee AI signals fallback:", error instanceof Error ? error.message : error);
-        return templateFallback();
-      }
-    },
+    async () => generateWithGroq(context, insightType),
     ["employee-ai-signals", "coaching-v3", buildCacheKey(context, insightType)],
     {
-      revalidate: 60,
+      // The cache key holds the person's cards, and new cards clear it through the tags below, so a long
+      // lifetime only avoids repeat AI calls for unchanged data (the AI provider's rate limit is low).
+      revalidate: AI_SIGNALS_CACHE_SECONDS,
       // Both the shared base tag and a per-type tag: claim/give/approve flows only know to
       // invalidate the base tag (see claim-recognition.ts / verify-recognition.ts), so every
       // insight type's cache must carry it too, or approving a recognition would only bust
@@ -264,5 +263,10 @@ export async function getEmployeeRecognitionSignals(
     }
   );
 
-  return cached();
+  try {
+    return await cached();
+  } catch (error) {
+    console.warn("Employee AI signals fallback:", error instanceof Error ? error.message : error);
+    return templateFallback();
+  }
 }

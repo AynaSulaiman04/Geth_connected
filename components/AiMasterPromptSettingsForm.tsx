@@ -35,7 +35,7 @@ export function AiMasterPromptSettingsForm({
   statusCode
 }: {
   locale: string;
-  insightType: "growth_timeline" | "hidden_patterns" | "master_prompt";
+  insightType: "growth_timeline" | "hidden_patterns" | "master_prompt" | "summary_prompt" | "story_prompt";
   title: string;
   copy: string;
   toneGuidance: string;

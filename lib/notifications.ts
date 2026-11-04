@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toNotificationLocale, type NotificationLocale } from "@/lib/notifications-i18n";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type NotificationInsert = {
   userId: string;
@@ -49,6 +51,33 @@ export async function createPlatformAdminNotifications(
       })
     )
   );
+}
+
+/** The language of the account with this email, for emails sent before anyone is signed in (sign-in link, password reset). Dutch when unknown. */
+export async function getLocaleForEmail(email: string): Promise<NotificationLocale> {
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data } = await admin
+      .from("profiles")
+      .select("locale")
+      .ilike("email", email.trim())
+      .limit(1)
+      .maybeSingle<{ locale: string | null }>();
+    return toNotificationLocale(data?.locale);
+  } catch {
+    return "nl";
+  }
+}
+
+/** The language a user chose (`profiles.locale`), used to write their notification and email text. */
+export async function getProfileLocale(supabase: SupabaseClient, userId: string): Promise<NotificationLocale> {
+  const { data } = await supabase
+    .from("profiles")
+    .select("locale")
+    .eq("id", userId)
+    .maybeSingle<{ locale: string | null }>();
+
+  return toNotificationLocale(data?.locale);
 }
 
 export async function getUnreadNotificationCount(

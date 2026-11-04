@@ -1,9 +1,22 @@
 import type { User } from "@supabase/supabase-js";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getEmployeeAiSignalsCacheTag } from "@/lib/ai/employee-recognition-signals";
-import { createNotification } from "@/lib/notifications";
+import { createNotification, getProfileLocale } from "@/lib/notifications";
+import {
+  acknowledgedCopy,
+  localizedCardTitle,
+  rejectedCopy,
+  verifiedCopy,
+  type NotificationLocale
+} from "@/lib/notifications-i18n";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { ActionOutcome } from "@/lib/actions/types";
+
+type CardTitles = { title: string; title_nl: string | null };
+
+function cardName(card: CardTitles | null | undefined, locale: NotificationLocale) {
+  return card ? localizedCardTitle(card, locale) : "GETH";
+}
 
 /**
  * Core approve/acknowledge logic, shared by the web Server Action
@@ -25,7 +38,7 @@ export async function approveRecognitionVerificationCore(user: User, recognition
   const admin = createSupabaseAdminClient();
   const { data: recognition, error: recognitionError } = await admin
     .from("recognition_events")
-    .select("id, company_id, receiver_user_id, giver_user_id, status, card:card_library(title)")
+    .select("id, company_id, receiver_user_id, giver_user_id, status, card:card_library(title, title_nl)")
     .eq("id", cleanRecognitionId)
     .maybeSingle<{
       id: string;
@@ -33,7 +46,7 @@ export async function approveRecognitionVerificationCore(user: User, recognition
       receiver_user_id: string;
       giver_user_id: string | null;
       status: string;
-      card: { title: string } | Array<{ title: string }> | null;
+      card: CardTitles | CardTitles[] | null;
     }>();
 
   if (recognitionError || !recognition) {
@@ -59,12 +72,14 @@ export async function approveRecognitionVerificationCore(user: User, recognition
   }
 
   const card = Array.isArray(recognition.card) ? recognition.card[0] : recognition.card;
+  const receiverLocale = await getProfileLocale(admin, recognition.receiver_user_id);
+  const verified = verifiedCopy(receiverLocale, cardName(card, receiverLocale));
   await createNotification(admin, {
     userId: recognition.receiver_user_id,
     companyId: recognition.company_id,
     type: "recognition_verified",
-    title: "Recognition verified",
-    body: `Your ${card?.title ?? "GETH"} recognition was approved by the giver.`,
+    title: verified.title,
+    body: verified.body,
     href: "/employee/notifications"
   });
 
@@ -87,7 +102,7 @@ export async function rejectRecognitionVerificationCore(user: User, recognitionI
   const admin = createSupabaseAdminClient();
   const { data: recognition, error: recognitionError } = await admin
     .from("recognition_events")
-    .select("id, company_id, receiver_user_id, giver_user_id, status, card:card_library(title)")
+    .select("id, company_id, receiver_user_id, giver_user_id, status, card:card_library(title, title_nl)")
     .eq("id", cleanRecognitionId)
     .maybeSingle<{
       id: string;
@@ -95,7 +110,7 @@ export async function rejectRecognitionVerificationCore(user: User, recognitionI
       receiver_user_id: string;
       giver_user_id: string | null;
       status: string;
-      card: { title: string } | Array<{ title: string }> | null;
+      card: CardTitles | CardTitles[] | null;
     }>();
 
   if (recognitionError || !recognition) {
@@ -121,12 +136,14 @@ export async function rejectRecognitionVerificationCore(user: User, recognitionI
   }
 
   const card = Array.isArray(recognition.card) ? recognition.card[0] : recognition.card;
+  const receiverLocale = await getProfileLocale(admin, recognition.receiver_user_id);
+  const rejected = rejectedCopy(receiverLocale, cardName(card, receiverLocale));
   await createNotification(admin, {
     userId: recognition.receiver_user_id,
     companyId: recognition.company_id,
     type: "recognition_rejected",
-    title: "Recognition rejected",
-    body: `The giver said they didn't send you this ${card?.title ?? "GETH"} card. Double-check who gave it to you and try again.`,
+    title: rejected.title,
+    body: rejected.body,
     href: "/employee"
   });
 
@@ -149,7 +166,7 @@ export async function acknowledgeReceivedRecognitionCore(user: User, recognition
   const admin = createSupabaseAdminClient();
   const { data: recognition, error: recognitionError } = await admin
     .from("recognition_events")
-    .select("id, company_id, receiver_user_id, giver_user_id, status, card:card_library(title)")
+    .select("id, company_id, receiver_user_id, giver_user_id, status, card:card_library(title, title_nl)")
     .eq("id", cleanRecognitionId)
     .maybeSingle<{
       id: string;
@@ -157,7 +174,7 @@ export async function acknowledgeReceivedRecognitionCore(user: User, recognition
       receiver_user_id: string;
       giver_user_id: string | null;
       status: string;
-      card: { title: string } | Array<{ title: string }> | null;
+      card: CardTitles | CardTitles[] | null;
     }>();
 
   if (recognitionError || !recognition) {
@@ -185,12 +202,14 @@ export async function acknowledgeReceivedRecognitionCore(user: User, recognition
   const card = Array.isArray(recognition.card) ? recognition.card[0] : recognition.card;
 
   if (recognition.giver_user_id) {
+    const giverLocale = await getProfileLocale(admin, recognition.giver_user_id);
+    const acknowledged = acknowledgedCopy(giverLocale, cardName(card, giverLocale));
     await createNotification(admin, {
       userId: recognition.giver_user_id,
       companyId: recognition.company_id,
       type: "recognition_acknowledged",
-      title: "Recognition acknowledged",
-      body: `Your ${card?.title ?? "GETH"} card was acknowledged by the receiver.`,
+      title: acknowledged.title,
+      body: acknowledged.body,
       href: "/employee/cards"
     });
   }

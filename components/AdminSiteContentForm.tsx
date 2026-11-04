@@ -24,13 +24,16 @@ function SiteContentFieldGrid({
     <FieldGrid>
       {fields.map((field, index) => {
         const spanFull = field.multiline || isLoneField(fields, index);
-        const defaultValue = overrides[field.key] || defaults[field.key] || "";
+        // Saved text is shown as the value; the shipped copy is only a placeholder, so an empty field
+        // keeps following the messages files instead of freezing the default into the database.
+        const savedValue = overrides[field.key] ?? "";
+        const shippedValue = defaults[field.key] ?? "";
         return (
           <Field key={field.key} label={field.label} htmlFor={`${locale}-${field.key}`} hint={`Key: home.${field.key}`} className={spanFull ? "lp-span-2" : undefined}>
             {field.multiline ? (
-              <Textarea id={`${locale}-${field.key}`} name={field.key} rows={4} defaultValue={defaultValue} />
+              <Textarea id={`${locale}-${field.key}`} name={field.key} rows={4} defaultValue={savedValue} placeholder={shippedValue} />
             ) : (
-              <Input id={`${locale}-${field.key}`} name={field.key} defaultValue={defaultValue} />
+              <Input id={`${locale}-${field.key}`} name={field.key} defaultValue={savedValue} placeholder={shippedValue} />
             )}
           </Field>
         );

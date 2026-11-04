@@ -1,43 +1,37 @@
 import { DEFAULT_MARQUEE_SETTINGS } from "@/lib/marquee-config";
 import { getDefaultMarqueeItemsSerialized } from "@/lib/home-cms-defaults";
 import { ALL_HOME_CONTENT_FIELDS } from "@/lib/site-content-fields";
+import { siteConfig } from "@/lib/site-config";
 
 type Translator = (key: string) => string;
 
-export async function buildHomeCmsDefaults(
-  locale: "en" | "nl",
-  home: Translator,
-  landing: Translator,
-  footer: Translator
-) {
+/** Shipped image for each image field. An empty value means the section has no picture by default. */
+const IMAGE_DEFAULTS: Record<string, string> = {
+  momentImage: "/assets/geth-recognition-moment.png",
+  teamdayImage: ""
+};
+
+/**
+ * Default text shown in the Superadmin editor for each field: the `landingV2` copy for that locale,
+ * the marquee defaults and the configured calendar link. These are shown as placeholders, so an
+ * untouched field stays empty in the database and keeps following the shipped copy.
+ */
+export function buildHomeCmsDefaults(locale: "en" | "nl", landing: Translator) {
   const defaults: Record<string, string> = {};
 
   for (const field of ALL_HOME_CONTENT_FIELDS) {
     if (field.key === "marqueeItems") continue;
-    if (field.key.startsWith("marquee") && field.key !== "marqueeItems") {
+
+    if (field.key.startsWith("marquee")) {
       defaults[field.key] = DEFAULT_MARQUEE_SETTINGS[field.key] ?? "";
-      continue;
+    } else if (field.key === "teamdayUrl") {
+      defaults[field.key] = siteConfig.teamdayUrl;
+    } else if (field.image) {
+      defaults[field.key] = IMAGE_DEFAULTS[field.key] ?? "";
+    } else {
+      defaults[field.key] = landing(field.key);
     }
-    defaults[field.key] = home(field.key);
   }
-
-  defaults.howItWorksTitle = landing("howItWorks.title");
-  defaults.stepPickCardTitle = landing("howItWorks.steps.pickCard.title");
-  defaults.stepPickCardDescription = landing("howItWorks.steps.pickCard.description");
-  defaults.stepGiveSpeakTitle = landing("howItWorks.steps.giveSpeak.title");
-  defaults.stepGiveSpeakDescription = landing("howItWorks.steps.giveSpeak.description");
-  defaults.stepScanQrTitle = landing("howItWorks.steps.scanQr.title");
-  defaults.stepScanQrDescription = landing("howItWorks.steps.scanQr.description");
-  defaults.stepVisibleGrowthTitle = landing("howItWorks.steps.visibleGrowth.title");
-  defaults.stepVisibleGrowthDescription = landing("howItWorks.steps.visibleGrowth.description");
-  defaults.stepMoreImpactTitle = landing("howItWorks.steps.moreImpact.title");
-  defaults.stepMoreImpactDescription = landing("howItWorks.steps.moreImpact.description");
-
-  defaults.finalCtaBanner = footer("banner");
-  defaults.finalCtaTitle = footer("title");
-  defaults.finalCtaCopy = footer("copy");
-  defaults.finalCtaButtonLabel = home("finalCtaButtonLabel");
-  defaults.finalCtaButtonHref = home("finalCtaButtonHref");
 
   defaults.marqueeItems = getDefaultMarqueeItemsSerialized(locale);
 

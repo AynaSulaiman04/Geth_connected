@@ -19,6 +19,7 @@ import {
   getRecognitionEmailSubject,
   getRecognitionEmailText
 } from "@/lib/mail/templates";
+import type { NotificationLocale } from "@/lib/notifications-i18n";
 
 export type InviteEmailErrorCode =
   | "SMTP_MISSING"
@@ -202,12 +203,14 @@ export async function sendMagicLinkEmail({
   to,
   magicLink,
   mode,
-  displayName
+  displayName,
+  locale
 }: {
   to: string;
   magicLink: string;
   mode: "login" | "signup";
   displayName?: string | null;
+  locale?: NotificationLocale;
 }) {
   try {
     const config = getSmtpConfig();
@@ -215,25 +218,25 @@ export async function sendMagicLinkEmail({
       from: config.from,
       replyTo: config.replyTo,
       to,
-      subject: getMagicLinkEmailSubject(mode),
-      text: getMagicLinkEmailText({ recipientEmail: to, magicLink, mode, displayName }),
-      html: getMagicLinkEmailHtml({ recipientEmail: to, magicLink, mode, displayName })
+      subject: getMagicLinkEmailSubject(mode, locale),
+      text: getMagicLinkEmailText({ recipientEmail: to, magicLink, mode, displayName, locale }),
+      html: getMagicLinkEmailHtml({ recipientEmail: to, magicLink, mode, displayName, locale })
     });
   } catch (error) {
     throw new InviteEmailError(classifySmtpError(error), "Magic link email could not be sent.", error);
   }
 }
 
-export async function sendPasswordResetEmail({ to, resetLink }: { to: string; resetLink: string }) {
+export async function sendPasswordResetEmail({ to, resetLink, locale }: { to: string; resetLink: string; locale?: NotificationLocale }) {
   try {
     const config = getSmtpConfig();
     await createSmtpTransport().sendMail({
       from: config.from,
       replyTo: config.replyTo,
       to,
-      subject: getPasswordResetEmailSubject(),
-      text: getPasswordResetEmailText({ recipientEmail: to, resetLink }),
-      html: getPasswordResetEmailHtml({ recipientEmail: to, resetLink })
+      subject: getPasswordResetEmailSubject(locale),
+      text: getPasswordResetEmailText({ recipientEmail: to, resetLink, locale }),
+      html: getPasswordResetEmailHtml({ recipientEmail: to, resetLink, locale })
     });
   } catch (error) {
     throw new InviteEmailError(classifySmtpError(error), "Password reset email could not be sent.", error);
@@ -347,7 +350,8 @@ export async function sendRecognitionReceivedEmail({
   cardTitle,
   personalNote,
   dashboardUrl,
-  acknowledgementPending
+  acknowledgementPending,
+  locale
 }: {
   to: string;
   giverName: string;
@@ -355,6 +359,7 @@ export async function sendRecognitionReceivedEmail({
   personalNote?: string | null;
   dashboardUrl: string;
   acknowledgementPending?: boolean;
+  locale?: NotificationLocale;
 }) {
   try {
     const config = getSmtpConfig();
@@ -362,14 +367,15 @@ export async function sendRecognitionReceivedEmail({
       from: config.from,
       replyTo: config.replyTo,
       to,
-      subject: getRecognitionEmailSubject(giverName),
+      subject: getRecognitionEmailSubject(giverName, locale),
       text: getRecognitionEmailText({
         recipientEmail: to,
         giverName,
         cardTitle,
         personalNote,
         dashboardUrl,
-        acknowledgementPending
+        acknowledgementPending,
+        locale
       }),
       html: getRecognitionEmailHtml({
         recipientEmail: to,
@@ -377,7 +383,8 @@ export async function sendRecognitionReceivedEmail({
         cardTitle,
         personalNote,
         dashboardUrl,
-        acknowledgementPending
+        acknowledgementPending,
+        locale
       })
     });
   } catch (error) {

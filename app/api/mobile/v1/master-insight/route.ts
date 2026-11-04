@@ -54,21 +54,36 @@ export async function GET(request: NextRequest) {
     getTranslations({ locale, namespace: "employeeDashboard" })
   ]);
 
+  // The fallback texts contain a {name} placeholder that is filled in later, so it is passed through as-is here.
+  // Without a value for it the translation library falls back to the English text, even in Dutch.
   const categoryFallbacks = Object.fromEntries(
-    Object.entries(CATEGORY_FALLBACK_KEYS).map(([category, key]) => [category, t(key)])
+    Object.entries(CATEGORY_FALLBACK_KEYS).map(([category, key]) => [category, t(key, { name: "{name}" })])
   );
 
-  const signals = await fetchEmployeeRecognitionSignals(
-    context,
-    {
-      emptyTitle: t("emptySignalTitle"),
-      emptyDetail: t("emptySignalDetail"),
-      insightTitle: t("coachingInsightTitle"),
-      fallbackInsight: t("coachingFallbackDefault"),
-      categoryFallbacks
-    },
-    "master_prompt"
-  );
+  const labels = {
+    emptyTitle: t("emptySignalTitle"),
+    emptyDetail: t("emptySignalDetail"),
+    insightTitle: t("coachingInsightTitle"),
+    fallbackInsight: t("coachingFallbackDefault", { name: "{name}" }),
+    categoryFallbacks
+  };
 
-  return NextResponse.json({ ok: true, signals });
+  // Two prompts from the Superadmin: the story for the Insights page, and a one-line summary for the home card.
+  const [signals, summarySignals] = await Promise.all([
+    fetchEmployeeRecognitionSignals(context, labels, "story_prompt"),
+    fetchEmployeeRecognitionSignals(context, labels, "summary_prompt")
+  ]);
+  // When the AI is unavailable the summary would be the same generic title for everyone. Build a personal one
+  // from this person's own most-received quality instead, so the home card is never identical across people.
+  const aiSummary = summarySignals[0]?.headline?.trim() || null;
+  // The Open card is not a quality of its own (the giver writes theirs), so it is skipped here.
+  const topQuality = context.topQualities.find((quality) => !/^open/i.test(quality.label))?.label;
+  const summary =
+    aiSummary && aiSummary !== labels.insightTitle
+      ? aiSummary
+      : topQuality
+        ? t("summaryFromQuality", { quality: topQuality })
+        : null;
+
+  return NextResponse.json({ ok: true, signals, summary });
 }

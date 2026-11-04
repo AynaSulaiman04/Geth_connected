@@ -1,6 +1,7 @@
 "use server";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getLocaleForEmail } from "@/lib/notifications";
 import { resolveAuthUserIdByEmail } from "@/lib/auth/resolve-auth-user-id";
 import { buildAuthCallbackEmailLink } from "@/lib/auth/build-auth-callback-link";
 import { getAuthCallbackUrl } from "@/lib/app-url";
@@ -103,7 +104,8 @@ export async function requestMagicLinkEmail(input: {
       to: email,
       magicLink,
       mode: input.mode,
-      displayName
+      displayName,
+      locale: await getLocaleForEmail(email)
     });
 
     return { ok: true as const };

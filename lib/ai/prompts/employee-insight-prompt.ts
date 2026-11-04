@@ -5,6 +5,10 @@ const FOCUS_BY_INSIGHT_TYPE: Record<InsightType, string> = {
     "Frame this as a growth timeline: emphasize how the employee's recognized strengths are developing and being reinforced over time, and where they're headed next.",
   hidden_patterns:
     "Frame this as surfacing a hidden pattern: your primary goal is to name a recurring, possibly non-obvious behavioral theme across the employee's recognitions that they may not consciously notice about themselves — prioritize the `pattern` field over restating recent activity.",
+  summary_prompt:
+    "Frame this as a one-line summary for the home screen card: the `headline` is what matters. Write one short sentence (at most 12 words) that names this employee's strongest recognized strength. Keep the other fields brief.",
+  story_prompt:
+    "Frame this as a short personal story for the Insights page: write warm narrative sentences in `compliment`, `strengths`, `behaviorExplanation` and `pattern` that read like a journey. Use this employee's own cards and notes; do not invent examples.",
   master_prompt:
     "Frame this as a quick, uplifting snapshot rather than a deep trend or pattern analysis: your primary goal is a short, immediate, feel-good compliment the employee can read in a few seconds — lead with the most recent recognition(s) rather than long-term history, keep the `pattern` field null unless a theme is extremely obvious, and favor a punchy, energetic `headline` over a reflective one."
 };
@@ -87,17 +91,16 @@ export async function buildEmployeeInsightSystemPrompt(locale: "en" | "nl", insi
         ].join("\n"),
     "",
     "Desired Output Example",
+    // Placeholders only: the strength named in the output must come from THIS person's own cards.
+    // A concrete example here made the model repeat the same theme for everyone.
     JSON.stringify({
-      headline: "Your reliability is clearly appreciated",
-      compliment:
-        "The cards you've received show that colleagues regularly experience you as someone they can rely on.",
-      strengths: "Your helpfulness, clear communication, and consistent way of working are especially valued.",
-      behaviorExplanation:
-        "You follow through on what you say and keep others informed, which is exactly what colleagues have recognized.",
-      pattern: "This combination of reliability and clarity shows up across several of your recent recognitions.",
-      teamContribution: "This combination likely creates trust and stability within the team.",
-      suggestion:
-        "Continue using this strength consciously, while making sure you do not automatically take on all responsibility yourself."
+      headline: "A short headline about the strength shown in this person's own cards",
+      compliment: "What colleagues' cards say about this person, in second person.",
+      strengths: "The strengths that appear most often in this person's cards.",
+      behaviorExplanation: "The behaviour behind those cards, based on their card titles and notes.",
+      pattern: "A pattern that repeats across this person's recent recognitions.",
+      teamContribution: "How this person's strengths help the team.",
+      suggestion: "One practical suggestion that builds on these strengths."
     })
   ].join("\n");
 }

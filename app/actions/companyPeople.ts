@@ -1,7 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+/** Supabase ban duration used for disabled accounts: effectively permanent until re-enabled. */
+const DISABLED_BAN_DURATION = "876000h";
 
 export type CompanyPeopleMutationResult = {
   ok: boolean;
@@ -115,8 +119,56 @@ export async function updateProfileStatusAction(formData: FormData): Promise<Com
     return { ok: false, message: "We could not update that profile status yet." };
   }
 
+  // A disabled person must not be able to sign in or refresh a session on the web or in the app.
+  // Banning the auth user blocks both at Supabase, so every client is covered.
+  const admin = createSupabaseAdminClient();
+  const { error: banError } = await admin.auth.admin.updateUserById(profileId, {
+    ban_duration: status === "disabled" ? DISABLED_BAN_DURATION : "none"
+  });
+
+  if (banError) {
+    console.error("[company-people] could not update auth ban", { profileId, message: banError.message });
+    return { ok: false, message: "The profile was updated, but its sign-in could not be blocked. Please try again." };
+  }
+
   revalidatePeopleSurfaces();
   return { ok: true, message: status === "active" ? "Profile reactivated." : "Profile disabled." };
+}
+
+/** Role: `company_admin` only. Permanently deletes the login and profile of an employee/manager in the same company. */
+export async function deleteCompanyPersonAction(formData: FormData): Promise<CompanyPeopleMutationResult> {
+  const profileId = String(formData.get("profile_id") || "").trim();
+  const role = String(formData.get("role") || "").trim();
+
+  if (!profileId || !["employee", "manager"].includes(role)) {
+    return { ok: false, message: "Missing profile selection." };
+  }
+
+  const context = await getCompanyAdminContext();
+  if (!context.ok) return { ok: false, message: context.message };
+
+  const { data: target, error: targetError } = await context.supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", profileId)
+    .eq("company_id", context.profile.company_id!)
+    .eq("role", role)
+    .maybeSingle<{ id: string }>();
+
+  if (targetError || !target) {
+    return { ok: false, message: "That person could not be found in this company." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.auth.admin.deleteUser(profileId);
+
+  if (error) {
+    console.error("[company-people] deleteUser failed", { profileId, message: error.message });
+    return { ok: false, message: "We could not delete that account yet." };
+  }
+
+  revalidatePeopleSurfaces();
+  return { ok: true, message: "Account deleted. Their past recognitions stay visible to the team." };
 }
 
 /** Role: `company_admin` only. Assigns a manager (from the same company) to lead a team. */

@@ -18,12 +18,8 @@ export default async function AdminSiteContentPage({ params }: { params: Promise
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "adminPages" });
   const tc = await getTranslations({ locale, namespace: "common" });
-  const homeEn = await getTranslations({ locale: "en", namespace: "home" });
-  const homeNl = await getTranslations({ locale: "nl", namespace: "home" });
-  const landingEn = await getTranslations({ locale: "en", namespace: "landing" });
-  const landingNl = await getTranslations({ locale: "nl", namespace: "landing" });
-  const footerEn = await getTranslations({ locale: "en", namespace: "footer" });
-  const footerNl = await getTranslations({ locale: "nl", namespace: "footer" });
+  const landingEn = await getTranslations({ locale: "en", namespace: "landingV2" });
+  const landingNl = await getTranslations({ locale: "nl", namespace: "landingV2" });
 
   if (!hasSupabaseServerConfig()) {
     return (
@@ -58,8 +54,8 @@ export default async function AdminSiteContentPage({ params }: { params: Promise
   const overridesEn = Object.fromEntries(rows.filter((row) => row.locale === "en").map((row) => [row.key, row.value]));
   const overridesNl = Object.fromEntries(rows.filter((row) => row.locale === "nl").map((row) => [row.key, row.value]));
 
-  const defaultsEn = await buildHomeCmsDefaults("en", homeEn, landingEn, footerEn);
-  const defaultsNl = await buildHomeCmsDefaults("nl", homeNl, landingNl, footerNl);
+  const defaultsEn = buildHomeCmsDefaults("en", landingEn);
+  const defaultsNl = buildHomeCmsDefaults("nl", landingNl);
 
   const unreadNotifications = await getUnreadNotificationCount(supabase, user.id);
   const name = `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || tc("platformAdminName");

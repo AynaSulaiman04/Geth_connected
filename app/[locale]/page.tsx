@@ -5,7 +5,10 @@ import { CardRail } from "@/components/landing/CardRail";
 import { buildRailCards, railFilters } from "@/lib/landing-cards";
 import { Button } from "@/components/ui/Button";
 import { PublicSiteChrome } from "@/components/PublicSiteChrome";
-import { localizePublicHref } from "@/lib/navigation/public-nav";
+import { TrustMarquee } from "@/components/landing/TrustMarquee";
+import { buildMarqueeConfig } from "@/lib/marquee-config";
+import { getLandingCms, pickSiteContentText } from "@/lib/site-content";
+import { siteConfig } from "@/lib/site-config";
 
 type LandingPageProps = {
   params: Promise<{ locale: string }>;
@@ -30,27 +33,33 @@ export default async function LandingPage({ params }: LandingPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "landingV2" });
-  const nav = await getTranslations({ locale, namespace: "nav" });
   const lang = locale === "nl" ? "nl" : "en";
   const otherLang = lang === "nl" ? "en" : "nl";
   const other = await getTranslations({ locale: otherLang, namespace: "landingV2" });
+
+  // Superadmin edits win over the shipped copy; an empty CMS value falls back to messages/*.json.
+  const cms = await getLandingCms(locale);
+  const c = (key: string) => pickSiteContentText(cms.copy, t(key), key);
+  const marquee = buildMarqueeConfig(cms.settings, cms.copy, locale);
+  const teamdayHref = cms.copy.teamdayUrl?.trim() || siteConfig.teamdayUrl;
+  const teamdayImage = cms.copy.teamdayImage?.trim();
+  const momentImage = cms.copy.momentImage?.trim() || "/assets/geth-recognition-moment.png";
+
   /**
    * Text that must keep the same line count in NL and EN: the other language is rendered invisibly in the
    * same grid cell, so the block always reserves the taller of the two (no layout shift between languages).
    */
   const bi = (key: string) => (
     <span className="lp-bi">
-      <span>{t(key)}</span>
+      <span>{c(key)}</span>
       <span className="lp-ghost" aria-hidden="true">
         {other(key)}
       </span>
     </span>
   );
-  const demoHref = localizePublicHref("/book-demo", locale);
-  const pricingHref = localizePublicHref("/pricing", locale);
 
-  const railCards = buildRailCards(lang, { com: t("fCom"), cre: t("fCre"), cmp: t("fCmp"), col: t("fCol") });
-  const railFilterList = railFilters({ all: t("fAll"), com: t("fCom"), cre: t("fCre"), cmp: t("fCmp"), col: t("fCol") });
+  const railCards = buildRailCards(lang, { com: c("fCom"), cre: c("fCre"), cmp: c("fCmp"), col: c("fCol") });
+  const railFilterList = railFilters({ all: c("fAll"), com: c("fCom"), cre: c("fCre"), cmp: c("fCmp"), col: c("fCol") });
 
   return (
     <PublicSiteChrome locale={locale}>
@@ -59,19 +68,19 @@ export default async function LandingPage({ params }: LandingPageProps) {
         <section className="lp-hero">
           <div className="lp-wrap lp-hero-grid">
             <div className="lp-rv">
-              <span className="lp-eyebrow">{t("heroEyebrow")}</span>
+              <span className="lp-eyebrow">{c("heroEyebrow")}</span>
               <h1>
-                <span>{t("h1a")}</span>
+                <span>{c("h1a")}</span>
                 <br />
-                <span className="lp-accent">{t("h1b")}</span>
+                <span className="lp-accent">{c("h1b")}</span>
               </h1>
-              <p className="lp-lead">{t("heroLead")}</p>
+              <p className="lp-lead">{c("heroLead")}</p>
               <div className="lp-cta-row">
-                <Button href={demoHref} arrow>
-                  {nav("bookDemo")}
+                <Button href={teamdayHref} arrow>
+                  {c("nDemo")}
                 </Button>
                 <Button href="#how-it-works" variant="ghost">
-                  {t("seeHow")}
+                  {c("seeHow")}
                 </Button>
               </div>
               <div className="lp-trust">
@@ -80,13 +89,13 @@ export default async function LandingPage({ params }: LandingPageProps) {
                     <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.500-7-10V6z" />
                     <path d="M9 12l2 2 4-4" />
                   </svg>
-                  <i style={{ fontStyle: "normal" }}>{t("t1")}</i>
+                  <i style={{ fontStyle: "normal" }}>{c("t1")}</i>
                 </span>
                 <span>
                   <svg viewBox="0 0 24 24">
                     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
                   </svg>
-                  <i style={{ fontStyle: "normal" }}>{t("t2")}</i>
+                  <i style={{ fontStyle: "normal" }}>{c("t2")}</i>
                 </span>
                 <span>
                   <svg viewBox="0 0 24 24">
@@ -94,7 +103,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
                     <circle cx="17" cy="9" r="2.200" />
                     <path d="M3 20c0-3.500 2.700-6 6-6s6 2.500 6 6M15.500 14.500c3 0 5.500 2 5.500 5.500" />
                   </svg>
-                  <i style={{ fontStyle: "normal" }}>{t("t3")}</i>
+                  <i style={{ fontStyle: "normal" }}>{c("t3")}</i>
                 </span>
               </div>
             </div>
@@ -106,8 +115,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
                   <i />
                   <i />
                 </div>
-                <h4>{t("dGreet")}</h4>
-                <small>{t("dSub")}</small>
+                <h4>{c("dGreet")}</h4>
+                <small>{c("dSub")}</small>
                 <div className="lp-kpis">
                   <div className="lp-kpi">
                     <b>78%</b>
@@ -124,7 +133,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
                 </div>
                 <div className="lp-trend">
                   <div className="lp-trend-h">
-                    <span>{t("k4")}</span>
+                    <span>{c("k4")}</span>
                     <em>+23%</em>
                   </div>
                   <svg viewBox="0 0 300 84" preserveAspectRatio="none">
@@ -144,31 +153,23 @@ export default async function LandingPage({ params }: LandingPageProps) {
               <div className="lp-chip">
                 <img src="/landing/badges/geth_badge_03_erkend.svg" alt="" />
                 <div>
-                  <b>{t("chipT")}</b>
-                  <small>{t("chipS")}</small>
+                  <b>{c("chipT")}</b>
+                  <small>{c("chipS")}</small>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* VALUES */}
-        <div className="lp-strip" aria-label={t("values")}>
-          <div className="lp-wrap lp-strip-in">
-            <span>{t("v1")}</span>
-            <span>{t("v2")}</span>
-            <span>{t("v3")}</span>
-            <span>{t("v4")}</span>
-            <span>{t("v5")}</span>
-          </div>
-        </div>
+        {/* TRUST BAR (Superadmin marquee) */}
+        <TrustMarquee config={marquee} label={c("values")} />
 
         {/* HOW IT WORKS */}
         <section className="lp-section lp-how" id="how-it-works">
           <div className="lp-wrap">
             <div className="lp-sec-head lp-center lp-rv" style={{ textAlign: "center" }}>
-              <span className="lp-eyebrow">{t("howEye")}</span>
-              <h2>{t("howT")}</h2>
+              <span className="lp-eyebrow">{c("howEye")}</span>
+              <h2>{c("howT")}</h2>
             </div>
             <div className="lp-steps">
               <div className="lp-step lp-rv">
@@ -250,19 +251,19 @@ export default async function LandingPage({ params }: LandingPageProps) {
             <CardRail
               header={
                 <div className="lp-sec-head">
-                  <span className="lp-eyebrow">{t("cEye")}</span>
-                  <h2>{t("cT")}</h2>
-                  <p>{t("cP")}</p>
+                  <span className="lp-eyebrow">{c("cEye")}</span>
+                  <h2>{c("cT")}</h2>
+                  <p>{c("cP")}</p>
                 </div>
               }
               cards={railCards}
               filters={railFilterList}
-              ariaLabel={t("cardsAria")}
-              filterLabel={t("category")}
-              hint={t("cHint")}
-              prevLabel={t("prev")}
-              nextLabel={t("next")}
-              closeLabel={t("close")}
+              ariaLabel={c("cardsAria")}
+              filterLabel={c("category")}
+              hint={c("cHint")}
+              prevLabel={c("prev")}
+              nextLabel={c("next")}
+              closeLabel={c("close")}
             />
           </div>
         </section>
@@ -271,8 +272,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
         <section className="lp-section" id="for">
           <div className="lp-wrap">
             <div className="lp-sec-head lp-rv">
-              <span className="lp-eyebrow">{t("aEye")}</span>
-              <h2>{t("aT")}</h2>
+              <span className="lp-eyebrow">{c("aEye")}</span>
+              <h2>{c("aT")}</h2>
             </div>
             <div className="lp-aud">
               <article className="lp-a lp-rv">
@@ -283,8 +284,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
                 <span className="lp-eyebrow">{bi("a1l")}</span>
                 <h3>{bi("a1t")}</h3>
                 <p>{bi("a1c")}</p>
-                <Link className="lp-link" href={demoHref}>
-                  <span>{nav("bookDemo")}</span>
+                <Link className="lp-link" href={teamdayHref}>
+                  <span>{c("nDemo")}</span>
                   {LINK_ARROW}
                 </Link>
               </article>
@@ -297,8 +298,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
                 <span className="lp-eyebrow">{bi("a2l")}</span>
                 <h3>{bi("a2t")}</h3>
                 <p>{bi("a2c")}</p>
-                <Link className="lp-link" href={demoHref}>
-                  <span>{nav("bookDemo")}</span>
+                <Link className="lp-link" href={teamdayHref}>
+                  <span>{c("nDemo")}</span>
                   {LINK_ARROW}
                 </Link>
               </article>
@@ -309,8 +310,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
                 <span className="lp-eyebrow">{bi("a3l")}</span>
                 <h3>{bi("a3t")}</h3>
                 <p>{bi("a3c")}</p>
-                <Link className="lp-link" href={demoHref}>
-                  <span>{nav("bookDemo")}</span>
+                <Link className="lp-link" href={teamdayHref}>
+                  <span>{c("nDemo")}</span>
                   {LINK_ARROW}
                 </Link>
               </article>
@@ -322,21 +323,27 @@ export default async function LandingPage({ params }: LandingPageProps) {
         <section className="lp-section lp-growth">
           <div className="lp-wrap lp-growth-grid">
             <div className="lp-rv">
-              <span className="lp-eyebrow">{t("gEye")}</span>
-              <h2 style={{ marginTop: 16 }}>{t("gT")}</h2>
-              <p className="lp-lead">{t("gP")}</p>
-              <Button href={demoHref} arrow>
-                {nav("bookDemo")}
+              <span className="lp-eyebrow">{c("gEye")}</span>
+              <h2 style={{ marginTop: 16 }}>{c("gT")}</h2>
+              <p className="lp-lead">{c("gP")}</p>
+              <Button href={teamdayHref} arrow>
+                {c("gCta")}
               </Button>
             </div>
-            <div className="lp-badges lp-rv">
-              {BADGES.map((badge) => (
-                <div key={badge.file} className={`lp-badge${badge.locked ? " lp-locked" : ""}`}>
-                  <img src={`/landing/badges/${badge.file}.svg`} alt="" />
-                  <span>{bi(badge.key)}</span>
-                </div>
-              ))}
-            </div>
+            {teamdayImage ? (
+              <div className="lp-photo lp-rv">
+                <img className="lp-main" src={teamdayImage} alt="" loading="lazy" />
+              </div>
+            ) : (
+              <div className="lp-badges lp-rv">
+                {BADGES.map((badge) => (
+                  <div key={badge.file} className={`lp-badge${badge.locked ? " lp-locked" : ""}`}>
+                    <img src={`/landing/badges/${badge.file}.svg`} alt="" />
+                    <span>{bi(badge.key)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -344,19 +351,15 @@ export default async function LandingPage({ params }: LandingPageProps) {
         <section className="lp-section lp-moment" id="moment">
           <div className="lp-wrap lp-moment-grid">
             <div className="lp-rv">
-              <span className="lp-eyebrow">{t("mEye")}</span>
-              <h2>{t("mT")}</h2>
-              <p className="lp-lead">{t("mP")}</p>
+              <span className="lp-eyebrow">{c("mEye")}</span>
+              <h2>{c("mT")}</h2>
+              <p className="lp-lead">{c("mP")}</p>
               <div className="lp-cta-row">
-                <Button href={demoHref}>{nav("bookDemo")}</Button>
-                <Button href={pricingHref} variant="ghost">
-                  {t("mPrice")}
-                </Button>
+                <Button href={teamdayHref}>{c("nDemo")}</Button>
               </div>
             </div>
             <div className="lp-photo lp-rv">
-              <img className="lp-main" src="/assets/geth-recognition-moment.png" alt={t("photoAlt")} loading="lazy" />
-              <img className="lp-bird" src="/landing/badges/geth_bird_mark_only.svg" alt="" />
+              <img className="lp-main" src={momentImage} alt={c("photoAlt")} loading="lazy" />
             </div>
           </div>
         </section>
